@@ -86,7 +86,9 @@ export default async function QueuePage({
         <p className="text-sm text-muted-foreground">
           {role === "supervisor"
             ? "These reached you because an officer did not close them in time."
-            : "Inspect, leave a case note, update status, and keep the citizen informed."}
+            : role === "admin"
+              ? "Citywide open complaints. Officers and supervisors own the handling; assign those roles from Users."
+              : "Inspect, leave a case note, update status, and keep the citizen informed."}
         </p>
       </div>
 

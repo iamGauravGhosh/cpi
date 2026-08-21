@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { AdminDashboard } from "@/components/dashboard/admin-dashboard";
 import { OfficerDashboard } from "@/components/dashboard/officer-dashboard";
 import { SupervisorDashboard } from "@/components/dashboard/supervisor-dashboard";
 import { UserDashboard } from "@/components/dashboard/user-dashboard";
@@ -25,6 +26,10 @@ export default async function DashboardPage() {
 
   if (role === "supervisor") {
     return <SupervisorDashboard user={user} />;
+  }
+
+  if (role === "admin") {
+    return <AdminDashboard user={user} />;
   }
 
   return <UserDashboard user={user} />;

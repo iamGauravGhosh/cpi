@@ -30,7 +30,12 @@ export function DashboardNav({ role }: { role: UserRole }) {
   if (role === "officer" || role === "supervisor" || role === "admin") {
     items.push({
       href: "/dashboard/queue",
-      label: role === "supervisor" ? "Escalations" : "Inbox",
+      label:
+        role === "supervisor"
+          ? "Escalations"
+          : role === "admin"
+            ? "Queue"
+            : "Inbox",
       icon: Inbox,
     });
   }
