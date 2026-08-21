@@ -1,22 +1,11 @@
-import { SignUpForm } from "@/components/auth/sign-up-form";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import type { Metadata } from "next";
+
+import { SignupForm } from "@/components/auth/signup-form";
+
+export const metadata: Metadata = {
+  title: "Sign up",
+};
 
 export default function SignUpPage() {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Create an account</CardTitle>
-        <CardDescription>Get started with email and password.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <SignUpForm />
-      </CardContent>
-    </Card>
-  );
+  return <SignupForm />;
 }

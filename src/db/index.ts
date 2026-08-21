@@ -1,11 +1,8 @@
-import { neonConfig, Pool } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-serverless";
-import ws from "ws";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 
 import { env } from "@/lib/env";
 import * as schema from "./schema";
-
-neonConfig.webSocketConstructor = ws;
 
 const globalForDb = globalThis as unknown as {
   pool: Pool | undefined;

@@ -1,6 +1,6 @@
 # cpi
 
-Next.js app with shadcn/ui, Tailwind, Drizzle ORM, Neon Postgres, and Better Auth.
+Next.js app with shadcn/ui, Tailwind, Drizzle ORM, Postgres, and Better Auth.
 
 ## Setup
 
@@ -12,7 +12,7 @@ cp .env.example .env
 
 2. Fill in:
 
-- `DATABASE_URL` from the [Neon console](https://console.neon.tech)
+- `DATABASE_URL` for Postgres (Neon or local)
 - `BETTER_AUTH_SECRET` (`openssl rand -base64 32`)
 - `BETTER_AUTH_URL` (`http://localhost:3000` locally)
 
