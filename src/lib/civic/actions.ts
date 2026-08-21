@@ -19,7 +19,7 @@ import {
 } from "@/lib/civic/constants";
 import { daysSince, isEscalationDue } from "@/lib/civic/format";
 import { findNearbyIssues, getIssueById } from "@/lib/civic/queries";
-import { parseUserRole } from "@/lib/auth/roles";
+import { isStaffRole, parseUserRole } from "@/lib/auth/roles";
 import { requireSession } from "@/lib/session";
 
 const attachmentSchema = z.object({
@@ -221,7 +221,7 @@ export async function updateIssueStatusAction(input: {
 
   const role = parseUserRole(session.user.role);
   const isOwner = issue.reporterId === session.user.id;
-  const isStaff = role === "officer" || role === "supervisor" || role === "admin";
+  const isStaff = isStaffRole(role);
 
   if (!isOwner && !isStaff) {
     return { ok: false as const, error: "You cannot update this complaint." };
@@ -366,4 +366,38 @@ export async function escalateIssueAction(issueId: string) {
 
   revalidateCivic(issue.id);
   return { ok: true as const, draft, kind };
+}
+
+export async function addIssueNoteAction(input: {
+  issueId: string;
+  message: string;
+}) {
+  const session = await requireSession();
+  if (!isStaffRole(session.user.role)) {
+    return {
+      ok: false as const,
+      error: "Only officers and supervisors can add case notes.",
+    };
+  }
+
+  const message = input.message.trim();
+  if (message.length < 4 || message.length > 1000) {
+    return { ok: false as const, error: "Write a short note about this case." };
+  }
+
+  const issue = await getIssueById(input.issueId);
+  if (!issue) {
+    return { ok: false as const, error: "Complaint not found." };
+  }
+
+  await db.insert(issueEvent).values({
+    id: newId(),
+    issueId: issue.id,
+    actorId: session.user.id,
+    type: "note",
+    message,
+  });
+
+  revalidateCivic(issue.id);
+  return { ok: true as const };
 }

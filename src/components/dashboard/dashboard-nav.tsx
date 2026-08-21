@@ -25,14 +25,22 @@ export function DashboardNav({ role }: { role: UserRole }) {
   const pathname = usePathname();
   const items: NavItem[] = [
     { href: "/dashboard", label: "Overview", icon: LayoutDashboard, match: "exact" },
-    { href: "/dashboard/report", label: "Report issue", icon: PenLine },
-    { href: "/dashboard/complaints", label: "My complaints", icon: ClipboardList },
-    { href: "/dashboard/map", label: "Civic map", icon: MapPinned },
   ];
 
   if (role === "officer" || role === "supervisor" || role === "admin") {
-    items.push({ href: "/dashboard/queue", label: "Queue", icon: Inbox });
+    items.push({
+      href: "/dashboard/queue",
+      label: role === "supervisor" ? "Escalations" : "Inbox",
+      icon: Inbox,
+    });
   }
+
+  items.push(
+    { href: "/dashboard/map", label: "Civic map", icon: MapPinned },
+    { href: "/dashboard/complaints", label: "My complaints", icon: ClipboardList },
+    { href: "/dashboard/report", label: "Report issue", icon: PenLine },
+  );
+
   if (role === "admin") {
     items.push({ href: "/dashboard/users", label: "Users", icon: Users });
   }

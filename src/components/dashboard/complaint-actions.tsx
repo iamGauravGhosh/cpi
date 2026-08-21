@@ -9,12 +9,14 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  addIssueNoteAction,
   escalateIssueAction,
   saveGeneratedComplaintAction,
   saveOfficialReferenceAction,
   updateIssueStatusAction,
 } from "@/lib/civic/actions";
 import { ISSUE_STATUSES, STATUS_LABELS, type IssueStatus } from "@/lib/civic/constants";
+import type { UserRole } from "@/lib/auth/roles";
 
 export function OfficialReferenceForm({
   issueId,
@@ -168,9 +170,9 @@ export function StatusUpdateForm({
       }}
     >
       <Field>
-        <FieldLabel htmlFor="status">Status</FieldLabel>
+        <FieldLabel htmlFor={`status-${issueId}`}>Status</FieldLabel>
         <select
-          id="status"
+          id={`status-${issueId}`}
           value={value}
           onChange={(event) => setValue(event.target.value as IssueStatus)}
           className="h-8 min-w-40 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
@@ -184,6 +186,121 @@ export function StatusUpdateForm({
       </Field>
       <Button type="submit" disabled={pending} variant="outline">
         {pending ? "Updating…" : "Update"}
+      </Button>
+    </form>
+  );
+}
+
+export function StaffQuickActions({
+  issueId,
+  status,
+  role,
+}: {
+  issueId: string;
+  status: IssueStatus;
+  role: UserRole;
+}) {
+  const router = useRouter();
+  const [pending, setPending] = useState<string | null>(null);
+
+  if (status === "resolved") {
+    return null;
+  }
+
+  async function setStatus(next: IssueStatus) {
+    setPending(next);
+    const result = await updateIssueStatusAction({ issueId, status: next });
+    setPending(null);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success("Status updated.");
+    router.refresh();
+  }
+
+  async function takeOver() {
+    setPending("takeover");
+    const result = await addIssueNoteAction({
+      issueId,
+      message: "Supervisor took over this case after the officer did not resolve it.",
+    });
+    setPending(null);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success("You have taken over this case.");
+    router.refresh();
+  }
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      {status !== "in_progress" && status !== "escalated" ? (
+        <Button
+          type="button"
+          disabled={!!pending}
+          onClick={() => setStatus("in_progress")}
+        >
+          {pending === "in_progress" ? "Updating…" : "Start work"}
+        </Button>
+      ) : null}
+      {role === "supervisor" && status === "escalated" ? (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!!pending}
+          onClick={takeOver}
+        >
+          {pending === "takeover" ? "Saving…" : "Take over"}
+        </Button>
+      ) : null}
+      <Button
+        type="button"
+        variant="outline"
+        disabled={!!pending}
+        onClick={() => setStatus("resolved")}
+      >
+        {pending === "resolved" ? "Updating…" : "Mark resolved"}
+      </Button>
+    </div>
+  );
+}
+
+export function CaseNoteForm({ issueId }: { issueId: string }) {
+  const router = useRouter();
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        setPending(true);
+        const result = await addIssueNoteAction({ issueId, message });
+        setPending(false);
+        if (!result.ok) {
+          toast.error(result.error);
+          return;
+        }
+        setMessage("");
+        toast.success("Case note added.");
+        router.refresh();
+      }}
+    >
+      <Field>
+        <FieldLabel htmlFor={`case-note-${issueId}`}>Case note</FieldLabel>
+        <Textarea
+          id={`case-note-${issueId}`}
+          value={message}
+          onChange={(event) => setMessage(event.target.value)}
+          placeholder="Inspection visit, next step, or what the citizen should know."
+          className="min-h-24"
+        />
+      </Field>
+      <Button type="submit" disabled={pending || message.trim().length < 4}>
+        {pending ? "Saving…" : "Add note"}
       </Button>
     </form>
   );

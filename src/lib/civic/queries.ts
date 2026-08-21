@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, lte, ne, notInArray, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { civicIssue, issueSupport } from "@/db/schema";
@@ -71,9 +71,24 @@ export async function getPublicIssues() {
   });
 }
 
+export async function getStaffIssues() {
+  return db.query.civicIssue.findMany({
+    with: issueWithRelations,
+    orderBy: desc(civicIssue.createdAt),
+  });
+}
+
 export async function getOpenQueue() {
   return db.query.civicIssue.findMany({
     where: ne(civicIssue.status, "resolved"),
+    with: issueWithRelations,
+    orderBy: desc(civicIssue.createdAt),
+  });
+}
+
+export async function getOfficerQueue() {
+  return db.query.civicIssue.findMany({
+    where: notInArray(civicIssue.status, ["resolved", "escalated"]),
     with: issueWithRelations,
     orderBy: desc(civicIssue.createdAt),
   });
@@ -146,6 +161,80 @@ export function summarizeIssues<
       return Math.max(max, daysSince(issue.createdAt));
     }, 0),
   };
+}
+
+type StaffIssueShape = {
+  status: IssueStatus;
+  createdAt: Date;
+  waitDays: number;
+  escalatedAt: Date | null;
+  category: IssueCategory;
+  department: string | null;
+  area: string | null;
+};
+
+export function summarizeStaffIssues<T extends StaffIssueShape>(issues: T[]) {
+  const open = issues.filter((issue) => issue.status !== "resolved");
+  const awaitingOfficer = open.filter((issue) => issue.status !== "escalated");
+  const incoming = issues.filter(
+    (issue) => issue.status === "reported" || issue.status === "filed",
+  );
+  const inProgress = issues.filter((issue) => issue.status === "in_progress");
+  const escalated = issues.filter((issue) => issue.status === "escalated");
+  const resolved = issues.filter((issue) => issue.status === "resolved");
+  const officerOverdue = awaitingOfficer.filter((issue) => isEscalationDue(issue));
+  const escalatedOverdue = escalated.filter((issue) => isEscalationDue(issue));
+
+  return {
+    total: issues.length,
+    open: open.length,
+    incoming: incoming.length,
+    inProgress: inProgress.length,
+    escalated: escalated.length,
+    resolved: resolved.length,
+    officerOverdue: officerOverdue.length,
+    escalatedOverdue: escalatedOverdue.length,
+    oldestOpenDays: open.reduce((max, issue) => {
+      return Math.max(max, daysSince(issue.createdAt));
+    }, 0),
+  };
+}
+
+export function sortByUrgency<T extends StaffIssueShape>(issues: T[]) {
+  return [...issues].sort((a, b) => {
+    const aDue = isEscalationDue(a) ? 1 : 0;
+    const bDue = isEscalationDue(b) ? 1 : 0;
+    if (aDue !== bDue) {
+      return bDue - aDue;
+    }
+    return a.createdAt.getTime() - b.createdAt.getTime();
+  });
+}
+
+export function groupStaffByDepartment<T extends StaffIssueShape>(issues: T[]) {
+  const map = new Map<
+    string,
+    { department: string; open: number; overdue: number }
+  >();
+
+  for (const issue of issues) {
+    if (issue.status === "resolved") {
+      continue;
+    }
+    const department = issue.department?.trim() || "Unassigned department";
+    const row = map.get(department) ?? {
+      department,
+      open: 0,
+      overdue: 0,
+    };
+    row.open += 1;
+    if (isEscalationDue(issue)) {
+      row.overdue += 1;
+    }
+    map.set(department, row);
+  }
+
+  return [...map.values()].sort((a, b) => b.overdue - a.overdue || b.open - a.open);
 }
 
 export async function getAccountabilityStats() {

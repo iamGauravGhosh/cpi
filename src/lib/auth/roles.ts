@@ -57,3 +57,8 @@ export function isAdminRole(role?: string | null): boolean {
     .map((value) => value.trim())
     .includes(ADMIN_ROLE);
 }
+
+export function isStaffRole(role?: string | null): boolean {
+  const parsed = parseUserRole(role);
+  return parsed === "officer" || parsed === "supervisor" || parsed === "admin";
+}

@@ -5,9 +5,11 @@ import { notFound } from "next/navigation";
 import { ExternalLink, FileText } from "lucide-react";
 
 import {
+  CaseNoteForm,
   EscalateButton,
   GeneratedComplaintEditor,
   OfficialReferenceForm,
+  StaffQuickActions,
   StatusUpdateForm,
 } from "@/components/dashboard/complaint-actions";
 import { IssueLocationMap } from "@/components/dashboard/issue-location-map";
@@ -25,7 +27,7 @@ import {
 import { CATEGORY_LABELS } from "@/lib/civic/constants";
 import { daysSince, formatDate, isEscalationDue } from "@/lib/civic/format";
 import { getIssueById } from "@/lib/civic/queries";
-import { parseUserRole } from "@/lib/auth/roles";
+import { isStaffRole, parseUserRole } from "@/lib/auth/roles";
 import { requireSession } from "@/lib/session";
 
 export const metadata: Metadata = {
@@ -45,8 +47,7 @@ export default async function ComplaintDetailPage({
 
   const role = parseUserRole(session.user.role);
   const isOwner = issue.reporterId === session.user.id;
-  const isStaff =
-    role === "officer" || role === "supervisor" || role === "admin";
+  const isStaff = isStaffRole(role);
   const supported = issue.supports.some((row) => row.userId === session.user.id);
   const due = isEscalationDue(issue);
   const events = [...issue.events].sort(
@@ -68,10 +69,10 @@ export default async function ComplaintDetailPage({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2">
           <Link
-            href="/dashboard/complaints"
+            href={isStaff ? "/dashboard/queue" : "/dashboard/complaints"}
             className="text-sm text-muted-foreground hover:text-foreground"
           >
-            ← My complaints
+            {isStaff ? "← Queue" : "← My complaints"}
           </Link>
           <h1 className="font-heading text-2xl font-semibold tracking-tight text-balance">
             {issue.title}
@@ -272,12 +273,67 @@ export default async function ComplaintDetailPage({
               <CardHeader>
                 <CardTitle>Status</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="grid gap-4">
+                {isStaff ? (
+                  <StaffQuickActions
+                    issueId={issue.id}
+                    status={issue.status}
+                    role={role}
+                  />
+                ) : null}
                 <StatusUpdateForm
                   issueId={issue.id}
                   status={issue.status}
                   allowStaff={isStaff}
                 />
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {isStaff ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Case note</CardTitle>
+                <CardDescription>
+                  Visible on the complaint timeline for the citizen.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <CaseNoteForm issueId={issue.id} />
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {!isOwner && issue.officialReference ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Official reference</CardTitle>
+              </CardHeader>
+              <CardContent className="text-sm">
+                {issue.officialReference}
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {isStaff && (issue.escalationDraft || issue.rtiDraft) ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Citizen escalation</CardTitle>
+                <CardDescription>
+                  Draft the resident used to move this case up.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-3">
+                {issue.escalationDraft ? (
+                  <pre className="overflow-x-auto rounded-xl bg-muted/60 p-3 text-xs whitespace-pre-wrap">
+                    {issue.escalationDraft}
+                  </pre>
+                ) : null}
+                {issue.rtiDraft ? (
+                  <pre className="overflow-x-auto rounded-xl bg-muted/60 p-3 text-xs whitespace-pre-wrap">
+                    {issue.rtiDraft}
+                  </pre>
+                ) : null}
               </CardContent>
             </Card>
           ) : null}

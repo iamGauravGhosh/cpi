@@ -9,8 +9,8 @@ export default function ComplaintNotFound() {
       <p className="text-sm text-muted-foreground">
         It may have been removed, or the link is incorrect.
       </p>
-      <Link href="/dashboard/complaints" className={buttonVariants()}>
-        Back to my complaints
+      <Link href="/dashboard" className={buttonVariants()}>
+        Back to dashboard
       </Link>
     </div>
   );
