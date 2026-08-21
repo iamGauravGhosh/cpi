@@ -1,9 +1,12 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
+import { admin as adminPlugin } from "better-auth/plugins";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
+import { ac, authRoles } from "@/lib/auth/permissions";
+import { ADMIN_ROLE, DEFAULT_ROLE } from "@/lib/auth/roles";
 import { env } from "@/lib/env";
 
 function trustedOrigins(baseURL: string) {
@@ -49,7 +52,29 @@ export const auth = betterAuth({
       maxAge: 5 * 60,
     },
   },
-  plugins: [nextCookies()],
+  databaseHooks: {
+    user: {
+      create: {
+        async before(user) {
+          if (
+            env.ADMIN_EMAIL &&
+            user.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase()
+          ) {
+            return { data: { ...user, role: ADMIN_ROLE } };
+          }
+        },
+      },
+    },
+  },
+  plugins: [
+    adminPlugin({
+      ac,
+      roles: authRoles,
+      defaultRole: DEFAULT_ROLE,
+      adminRoles: [ADMIN_ROLE],
+    }),
+    nextCookies(),
+  ],
   advanced: {
     database: {
       joins: true,

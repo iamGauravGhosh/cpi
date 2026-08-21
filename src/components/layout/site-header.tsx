@@ -4,6 +4,7 @@ import { SignOutButton } from "@/components/auth/sign-out-button";
 import { CivicLogo } from "@/components/home/civic-logo";
 import { ModeToggle } from "@/components/mode-toggle";
 import { buttonVariants } from "@/components/ui/button";
+import { isAdminRole } from "@/lib/auth/roles";
 import { getSession } from "@/lib/session";
 
 export async function SiteHeader() {
@@ -20,6 +21,14 @@ export async function SiteHeader() {
               <Link href="/dashboard" className={buttonVariants({ variant: "ghost" })}>
                 Dashboard
               </Link>
+              {isAdminRole(session.user.role) ? (
+                <Link
+                  href="/dashboard/users"
+                  className={buttonVariants({ variant: "ghost" })}
+                >
+                  Users
+                </Link>
+              ) : null}
               <SignOutButton />
             </>
           ) : (
