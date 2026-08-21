@@ -15,8 +15,11 @@ cp .env.example .env
 - `DATABASE_URL` for local Postgres
 - `BETTER_AUTH_SECRET` (`openssl rand -base64 32`)
 - `BETTER_AUTH_URL` (`http://localhost:3000` locally)
+- `OPENROUTER_API_KEY` for AI classification and complaint drafts
+- `UPLOADTHING_TOKEN` for photos and PDFs
+- `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` for the location picker and civic map
 
-Env vars are validated by t3-env on `pnpm dev` and `pnpm build`. Skip that check with `SKIP_ENV_VALIDATION=1` if needed.
+Env vars are validated by t3-env on `pnpm dev` and `pnpm build`. Skip that check with `SKIP_ENV_VALIDATION=1` if needed. The OpenRouter, UploadThing, and Maps keys are optional so the dashboard still runs without them.
 
 3. Push the schema to Postgres:
 

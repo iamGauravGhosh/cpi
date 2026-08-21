@@ -18,7 +18,10 @@ export async function SiteHeader() {
           <ModeToggle />
           {session ? (
             <>
-              <Link href="/dashboard" className={buttonVariants({ variant: "ghost" })}>
+              <Link
+                href="/dashboard"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
+              >
                 Dashboard
               </Link>
               {isAdminRole(session.user.role) ? (
