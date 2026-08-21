@@ -12,11 +12,13 @@ cp .env.example .env
 
 2. Fill in:
 
-- `DATABASE_URL` for Postgres (Neon or local)
+- `DATABASE_URL` for local Postgres
 - `BETTER_AUTH_SECRET` (`openssl rand -base64 32`)
 - `BETTER_AUTH_URL` (`http://localhost:3000` locally)
 
-3. Push the schema to Neon:
+Env vars are validated by t3-env on `pnpm dev` and `pnpm build`. Skip that check with `SKIP_ENV_VALIDATION=1` if needed.
+
+3. Push the schema to Postgres:
 
 ```bash
 pnpm db:push
@@ -42,7 +44,7 @@ src/
   app/                 App Router pages and API routes
   components/          UI, auth forms, layout
   db/
-    index.ts           Drizzle + Neon client
+    index.ts           Drizzle + node-postgres client
     schema/            Table definitions (one file per domain)
       auth.ts          Better Auth tables
       index.ts         Re-exports every schema file
@@ -50,7 +52,7 @@ src/
   lib/
     auth.ts            Better Auth server
     auth-client.ts     Better Auth React client
-    env.ts             Typed env
+    env.ts             t3-env schema
 ```
 
 Add new tables as `src/db/schema/<name>.ts` and re-export them from `src/db/schema/index.ts`.

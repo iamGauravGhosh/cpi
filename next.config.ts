@@ -1,3 +1,7 @@
+/**
+ * Validate env at build/dev time. Use `SKIP_ENV_VALIDATION=1` to skip.
+ */
+import "./src/lib/env";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
