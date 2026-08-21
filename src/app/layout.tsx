@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Newsreader } from "next/font/google";
 
-import { SiteHeader } from "@/components/layout/site-header";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -17,9 +16,19 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+});
+
 export const metadata: Metadata = {
-  title: "cpi",
-  description: "Next.js app with shadcn, Drizzle, Neon, and Better Auth",
+  title: {
+    default: "CivicResolve",
+    template: "%s · CivicResolve",
+  },
+  description:
+    "CivicResolve is a smart civic grievance platform that helps citizens navigate government complaint systems, track grievances, escalate unresolved issues, and visualize community-level problems on a public accountability map.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -27,11 +36,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${newsreader.variable} h-full scroll-smooth antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <SiteHeader />
           {children}
           <Toaster />
         </ThemeProvider>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { CivicLogo } from "@/components/home/civic-logo";
 import { ModeToggle } from "@/components/mode-toggle";
 import { buttonVariants } from "@/components/ui/button";
 import { getSession } from "@/lib/session";
@@ -11,9 +12,7 @@ export async function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
       <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between px-4">
-        <Link href="/" className="font-heading text-sm font-semibold tracking-tight">
-          cpi
-        </Link>
+        <CivicLogo className="mr-0 px-0" />
         <div className="flex items-center gap-2">
           <ModeToggle />
           {session ? (
