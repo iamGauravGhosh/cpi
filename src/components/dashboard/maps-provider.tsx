@@ -5,7 +5,13 @@ import { useTheme } from "next-themes";
 
 import { env } from "@/lib/env";
 
-export function MapsProvider({ children }: { children: React.ReactNode }) {
+export function MapsProvider({
+  children,
+  libraries,
+}: {
+  children: React.ReactNode;
+  libraries?: string[];
+}) {
   const apiKey = env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const { resolvedTheme } = useTheme();
 
@@ -16,7 +22,7 @@ export function MapsProvider({ children }: { children: React.ReactNode }) {
   return (
     <APIProvider
       apiKey={apiKey}
-      libraries={["places"]}
+      libraries={libraries}
       language="en"
       region="IN"
     >

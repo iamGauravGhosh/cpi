@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 
 import {
   CaseNoteForm,
@@ -24,6 +25,7 @@ import {
   getOpenQueue,
   sortByUrgency,
 } from "@/lib/civic/queries";
+import { DashboardPageSkeleton } from "@/components/dashboard/page-skeleton";
 import { requireStaff } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +33,19 @@ export const metadata: Metadata = {
   title: "Complaint queue",
 };
 
-export default async function QueuePage({
+export default function QueuePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  return (
+    <Suspense fallback={<DashboardPageSkeleton />}>
+      <QueueList searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function QueueList({
   searchParams,
 }: {
   searchParams: Promise<{ status?: string }>;

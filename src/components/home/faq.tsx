@@ -1,12 +1,3 @@
-"use client";
-
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-
 const faqs = [
   {
     value: "replace",
@@ -36,13 +27,25 @@ const faqs = [
 
 export function HomeFaq() {
   return (
-    <Accordion>
+    <div className="divide-y">
       {faqs.map((item) => (
-        <AccordionItem key={item.value} value={item.value}>
-          <AccordionTrigger>{item.question}</AccordionTrigger>
-          <AccordionContent>{item.answer}</AccordionContent>
-        </AccordionItem>
+        <details key={item.value} className="group py-3">
+          <summary className="cursor-pointer list-none font-medium marker:content-none [&::-webkit-details-marker]:hidden">
+            <span className="flex items-center justify-between gap-3">
+              {item.question}
+              <span
+                aria-hidden="true"
+                className="text-muted-foreground transition-transform group-open:rotate-45"
+              >
+                +
+              </span>
+            </span>
+          </summary>
+          <p className="mt-2 pr-8 text-sm leading-relaxed text-muted-foreground">
+            {item.answer}
+          </p>
+        </details>
       ))}
-    </Accordion>
+    </div>
   );
 }

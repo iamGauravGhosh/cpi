@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { ExternalLink, FileText } from "lucide-react";
 
 import {
@@ -12,7 +13,8 @@ import {
   StaffQuickActions,
   StatusUpdateForm,
 } from "@/components/dashboard/complaint-actions";
-import { IssueLocationMap } from "@/components/dashboard/issue-location-map";
+import { IssueLocationMap } from "@/components/dashboard/issue-location-map-lazy";
+import { DashboardPageSkeleton } from "@/components/dashboard/page-skeleton";
 import { StatusBadge } from "@/components/dashboard/status-badge";
 import { SupportButton } from "@/components/dashboard/support-button";
 import { Badge } from "@/components/ui/badge";
@@ -34,9 +36,21 @@ export const metadata: Metadata = {
   title: "Complaint",
 };
 
-export default async function ComplaintDetailPage({
+export default function ComplaintDetailPage({
   params,
 }: PageProps<"/dashboard/complaints/[id]">) {
+  return (
+    <Suspense fallback={<DashboardPageSkeleton />}>
+      <ComplaintDetail params={params} />
+    </Suspense>
+  );
+}
+
+async function ComplaintDetail({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const session = await requireSession();
   const { id } = await params;
   const issue = await getIssueById(id);
@@ -136,7 +150,7 @@ export default async function ComplaintDetailPage({
                         },
                       ]
                     : []
-                ).map((file) => (
+                ).map((file, index) => (
                   <div key={file.id} className="relative aspect-video overflow-hidden rounded-xl bg-muted">
                     <Image
                       src={file.url}
@@ -144,7 +158,7 @@ export default async function ComplaintDetailPage({
                       fill
                       className="object-cover"
                       sizes="(max-width: 768px) 100vw, 400px"
-                      unoptimized
+                      priority={index === 0}
                     />
                   </div>
                 ))}

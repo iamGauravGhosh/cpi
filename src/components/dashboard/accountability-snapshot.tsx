@@ -13,7 +13,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CATEGORY_LABELS, type IssueCategory } from "@/lib/civic/constants";
 
 export function AccountabilitySnapshot({
@@ -37,16 +36,10 @@ export function AccountabilitySnapshot({
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
-      <CardContent>
-        <Tabs defaultValue="area" className="w-full">
-          <TabsList>
-            <TabsTrigger value="area">Area-wise</TabsTrigger>
-            <TabsTrigger value="issue">Issue-wise</TabsTrigger>
-          </TabsList>
-          <TabsContent
-            value="area"
-            className="rounded-xl ring-1 ring-foreground/10"
-          >
+      <CardContent className="grid gap-6">
+        <div>
+          <p className="mb-2 text-sm font-medium">Area-wise</p>
+          <div className="rounded-xl ring-1 ring-foreground/10">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -75,11 +68,11 @@ export function AccountabilitySnapshot({
                 )}
               </TableBody>
             </Table>
-          </TabsContent>
-          <TabsContent
-            value="issue"
-            className="rounded-xl ring-1 ring-foreground/10"
-          >
+          </div>
+        </div>
+        <div>
+          <p className="mb-2 text-sm font-medium">Issue-wise</p>
+          <div className="rounded-xl ring-1 ring-foreground/10">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -110,8 +103,8 @@ export function AccountabilitySnapshot({
                 )}
               </TableBody>
             </Table>
-          </TabsContent>
-        </Tabs>
+          </div>
+        </div>
       </CardContent>
     </Card>
   );

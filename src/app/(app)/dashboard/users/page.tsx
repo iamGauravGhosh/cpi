@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { RoleSelect } from "@/components/dashboard/role-select";
 import { buttonVariants } from "@/components/ui/button";
@@ -26,13 +27,22 @@ import {
   ROLE_LABELS,
   USER_ROLES,
 } from "@/lib/auth/roles";
+import { DashboardPageSkeleton } from "@/components/dashboard/page-skeleton";
 import { requireAdmin } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "User roles",
 };
 
-export default async function UsersPage() {
+export default function UsersPage() {
+  return (
+    <Suspense fallback={<DashboardPageSkeleton />}>
+      <UsersDirectory />
+    </Suspense>
+  );
+}
+
+async function UsersDirectory() {
   const session = await requireAdmin();
   const result = await auth.api.listUsers({
     query: {

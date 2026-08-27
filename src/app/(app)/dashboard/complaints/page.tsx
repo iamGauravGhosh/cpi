@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { StatusBadge } from "@/components/dashboard/status-badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import { CATEGORY_LABELS, type IssueStatus } from "@/lib/civic/constants";
 import { daysSince, formatDate, isEscalationDue } from "@/lib/civic/format";
+import { DashboardPageSkeleton } from "@/components/dashboard/page-skeleton";
 import { getUserIssues } from "@/lib/civic/queries";
 import { requireSession } from "@/lib/session";
 
@@ -19,7 +21,19 @@ export const metadata: Metadata = {
   title: "My complaints",
 };
 
-export default async function ComplaintsPage({
+export default function ComplaintsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  return (
+    <Suspense fallback={<DashboardPageSkeleton />}>
+      <ComplaintsList searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function ComplaintsList({
   searchParams,
 }: {
   searchParams: Promise<{ status?: string }>;

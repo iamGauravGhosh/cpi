@@ -5,8 +5,15 @@ import "./src/lib/env";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  cacheComponents: true,
+  reactCompiler: true,
   allowedDevOrigins: ["127.0.0.1"],
+  experimental: {
+    optimizePackageImports: ["@base-ui/react", "@vis.gl/react-google-maps"],
+  },
   images: {
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 60 * 60 * 24 * 30,
     remotePatterns: [
       {
         protocol: "https",

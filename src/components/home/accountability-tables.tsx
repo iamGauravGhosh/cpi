@@ -1,5 +1,3 @@
-"use client";
-
 import {
   Table,
   TableBody,
@@ -8,7 +6,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const areas = [
   { name: "Area A", issues: 120, resolved: 95, pending: 25 },
@@ -25,53 +22,55 @@ const issues = [
 
 export function AccountabilityTables() {
   return (
-    <Tabs defaultValue="area" className="w-full">
-      <TabsList>
-        <TabsTrigger value="area">Area-wise</TabsTrigger>
-        <TabsTrigger value="issue">Issue-wise</TabsTrigger>
-      </TabsList>
-      <TabsContent value="area" className="rounded-xl ring-1 ring-foreground/10">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Area</TableHead>
-              <TableHead>Issues</TableHead>
-              <TableHead>Resolved</TableHead>
-              <TableHead>Pending</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {areas.map((row) => (
-              <TableRow key={row.name}>
-                <TableCell className="font-medium">{row.name}</TableCell>
-                <TableCell>{row.issues}</TableCell>
-                <TableCell>{row.resolved}</TableCell>
-                <TableCell>{row.pending}</TableCell>
+    <div className="grid gap-6">
+      <div>
+        <p className="mb-2 text-sm font-medium">Area-wise</p>
+        <div className="rounded-xl ring-1 ring-foreground/10">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Area</TableHead>
+                <TableHead>Issues</TableHead>
+                <TableHead>Resolved</TableHead>
+                <TableHead>Pending</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TabsContent>
-      <TabsContent value="issue" className="rounded-xl ring-1 ring-foreground/10">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Issue</TableHead>
-              <TableHead>Reports</TableHead>
-              <TableHead>Avg. resolution</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {issues.map((row) => (
-              <TableRow key={row.name}>
-                <TableCell className="font-medium">{row.name}</TableCell>
-                <TableCell>{row.reports}</TableCell>
-                <TableCell>{row.avg}</TableCell>
+            </TableHeader>
+            <TableBody>
+              {areas.map((row) => (
+                <TableRow key={row.name}>
+                  <TableCell className="font-medium">{row.name}</TableCell>
+                  <TableCell>{row.issues}</TableCell>
+                  <TableCell>{row.resolved}</TableCell>
+                  <TableCell>{row.pending}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+      <div>
+        <p className="mb-2 text-sm font-medium">Issue-wise</p>
+        <div className="rounded-xl ring-1 ring-foreground/10">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Issue</TableHead>
+                <TableHead>Reports</TableHead>
+                <TableHead>Avg. resolution</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TabsContent>
-    </Tabs>
+            </TableHeader>
+            <TableBody>
+              {issues.map((row) => (
+                <TableRow key={row.name}>
+                  <TableCell className="font-medium">{row.name}</TableCell>
+                  <TableCell>{row.reports}</TableCell>
+                  <TableCell>{row.avg}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+    </div>
   );
 }

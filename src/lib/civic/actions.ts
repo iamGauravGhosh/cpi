@@ -1,7 +1,7 @@
 "use server";
 
 import { eq } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 
 import { db } from "@/db";
@@ -18,7 +18,11 @@ import {
   type IssueStatus,
 } from "@/lib/civic/constants";
 import { daysSince, isEscalationDue } from "@/lib/civic/format";
-import { findNearbyIssues, getIssueById } from "@/lib/civic/queries";
+import {
+  CIVIC_ISSUES_TAG,
+  findNearbyIssues,
+  getIssueById,
+} from "@/lib/civic/queries";
 import { isStaffRole, parseUserRole } from "@/lib/auth/roles";
 import { requireSession } from "@/lib/session";
 
@@ -63,6 +67,7 @@ function newId() {
 }
 
 function revalidateCivic(issueId?: string) {
+  revalidateTag(CIVIC_ISSUES_TAG, "max");
   revalidatePath("/dashboard", "layout");
   if (issueId) {
     revalidatePath(`/dashboard/complaints/${issueId}`);

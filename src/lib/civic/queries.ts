@@ -1,11 +1,49 @@
 import "server-only";
 
 import { and, count, desc, eq, gte, lte, ne, notInArray, sql } from "drizzle-orm";
+import { cacheLife, cacheTag } from "next/cache";
+import { cache } from "react";
 
 import { db } from "@/db";
 import { civicIssue, issueSupport } from "@/db/schema";
 import type { IssueCategory, IssueStatus } from "@/lib/civic/constants";
 import { daysSince, isEscalationDue } from "@/lib/civic/format";
+
+export const CIVIC_ISSUES_TAG = "civic-issues";
+
+const issueListColumns = {
+  id: true as const,
+  reporterId: true as const,
+  title: true as const,
+  description: true as const,
+  category: true as const,
+  department: true as const,
+  status: true as const,
+  latitude: true as const,
+  longitude: true as const,
+  address: true as const,
+  area: true as const,
+  officialReference: true as const,
+  waitDays: true as const,
+  escalatedAt: true as const,
+  resolvedAt: true as const,
+  createdAt: true as const,
+  updatedAt: true as const,
+};
+
+const issueListRelations = {
+  reporter: {
+    columns: {
+      id: true as const,
+      name: true as const,
+    },
+  },
+  supports: {
+    columns: {
+      userId: true as const,
+    },
+  },
+};
 
 const issueWithRelations = {
   reporter: {
@@ -23,25 +61,27 @@ export type CivicIssueRecord = NonNullable<
   Awaited<ReturnType<typeof getIssueById>>
 >;
 
-export async function getIssueById(id: string) {
+export const getIssueById = cache(async (id: string) => {
   return db.query.civicIssue.findFirst({
     where: eq(civicIssue.id, id),
     with: issueWithRelations,
   });
-}
+});
 
-export async function getUserIssues(userId: string) {
+export const getUserIssues = cache(async (userId: string) => {
   const [owned, supported] = await Promise.all([
     db.query.civicIssue.findMany({
       where: eq(civicIssue.reporterId, userId),
-      with: issueWithRelations,
+      columns: issueListColumns,
+      with: issueListRelations,
       orderBy: desc(civicIssue.createdAt),
     }),
     db.query.issueSupport.findMany({
       where: eq(issueSupport.userId, userId),
       with: {
         issue: {
-          with: issueWithRelations,
+          columns: issueListColumns,
+          with: issueListRelations,
         },
       },
     }),
@@ -57,50 +97,67 @@ export async function getUserIssues(userId: string) {
   return [...byId.values()].sort(
     (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
   );
-}
+});
 
 export async function getPublicIssues() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CIVIC_ISSUES_TAG);
+
   return db.query.civicIssue.findMany({
-    with: {
-      reporter: {
-        columns: { id: true as const, name: true as const },
-      },
-      supports: true as const,
-    },
+    columns: issueListColumns,
+    with: issueListRelations,
     orderBy: desc(civicIssue.createdAt),
   });
 }
 
-export async function getStaffIssues() {
-  return db.query.civicIssue.findMany({
-    with: issueWithRelations,
-    orderBy: desc(civicIssue.createdAt),
-  });
+export async function getOpenPublicIssueCount() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CIVIC_ISSUES_TAG);
+
+  const [row] = await db
+    .select({ value: count() })
+    .from(civicIssue)
+    .where(ne(civicIssue.status, "resolved"));
+
+  return Number(row?.value ?? 0);
 }
 
-export async function getOpenQueue() {
+export const getStaffIssues = cache(async () => {
+  return db.query.civicIssue.findMany({
+    columns: issueListColumns,
+    with: issueListRelations,
+    orderBy: desc(civicIssue.createdAt),
+  });
+});
+
+export const getOpenQueue = cache(async () => {
   return db.query.civicIssue.findMany({
     where: ne(civicIssue.status, "resolved"),
-    with: issueWithRelations,
+    columns: issueListColumns,
+    with: issueListRelations,
     orderBy: desc(civicIssue.createdAt),
   });
-}
+});
 
-export async function getOfficerQueue() {
+export const getOfficerQueue = cache(async () => {
   return db.query.civicIssue.findMany({
     where: notInArray(civicIssue.status, ["resolved", "escalated"]),
-    with: issueWithRelations,
+    columns: issueListColumns,
+    with: issueListRelations,
     orderBy: desc(civicIssue.createdAt),
   });
-}
+});
 
-export async function getEscalatedQueue() {
+export const getEscalatedQueue = cache(async () => {
   return db.query.civicIssue.findMany({
     where: eq(civicIssue.status, "escalated"),
-    with: issueWithRelations,
+    columns: issueListColumns,
+    with: issueListRelations,
     orderBy: desc(civicIssue.updatedAt),
   });
-}
+});
 
 export async function findNearbyIssues(input: {
   latitude: number;
@@ -238,6 +295,10 @@ export function groupStaffByDepartment<T extends StaffIssueShape>(issues: T[]) {
 }
 
 export async function getAccountabilityStats() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CIVIC_ISSUES_TAG);
+
   const [areaRows, categoryRows] = await Promise.all([
     db
       .select({

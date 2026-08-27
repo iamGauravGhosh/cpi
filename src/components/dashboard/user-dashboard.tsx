@@ -16,7 +16,7 @@ import {
 import { daysSince, formatDate, isEscalationDue } from "@/lib/civic/format";
 import {
   getAccountabilityStats,
-  getPublicIssues,
+  getOpenPublicIssueCount,
   getUserIssues,
   summarizeIssues,
 } from "@/lib/civic/queries";
@@ -45,9 +45,9 @@ export async function UserDashboard({
   const role = parseUserRole(user.role);
   const isAdmin = isAdminRole(user.role);
 
-  const [mine, publicIssues, stats] = await Promise.all([
+  const [mine, openPublicCount, stats] = await Promise.all([
     getUserIssues(user.id),
-    getPublicIssues(),
+    getOpenPublicIssueCount(),
     getAccountabilityStats(),
   ]);
 
@@ -98,7 +98,7 @@ export async function UserDashboard({
         />
         <StatCard
           label="Area reports"
-          value={publicIssues.filter((issue) => issue.status !== "resolved").length}
+          value={openPublicCount}
           hint="Unresolved on the public map"
           icon={MapPinned}
         />

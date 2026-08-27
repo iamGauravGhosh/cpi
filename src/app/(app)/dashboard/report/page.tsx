@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
+import { FormSkeleton } from "@/components/dashboard/page-skeleton";
 import { ReportIssueForm } from "@/components/dashboard/report-issue-form";
 import { requireSession } from "@/lib/session";
 
@@ -7,7 +9,15 @@ export const metadata: Metadata = {
   title: "Report an issue",
 };
 
-export default async function ReportIssuePage() {
+export default function ReportIssuePage() {
+  return (
+    <Suspense fallback={<FormSkeleton />}>
+      <ReportIssueContent />
+    </Suspense>
+  );
+}
+
+async function ReportIssueContent() {
   await requireSession();
 
   return (

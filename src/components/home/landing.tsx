@@ -31,7 +31,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 
 export function LandingPage() {
@@ -518,7 +517,7 @@ function SiteFooter() {
           </Link>
         </nav>
       </div>
-      <Separator className="mx-auto mt-8 max-w-6xl" />
+      <div className="mx-auto mt-8 max-w-6xl border-t" />
       <p className="mx-auto mt-6 max-w-6xl px-4 text-xs text-muted-foreground">
         CivicResolve does not replace official government portals. It helps you use
         them.

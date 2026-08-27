@@ -10,9 +10,6 @@ import { isAdminRole, isStaffRole } from "@/lib/auth/roles";
 export const getSession = cache(async () => {
   return auth.api.getSession({
     headers: await headers(),
-    query: {
-      disableCookieCache: true,
-    },
   });
 });
 

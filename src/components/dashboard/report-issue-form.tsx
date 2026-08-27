@@ -1,16 +1,15 @@
 "use client";
 
 import { Sparkles } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { FileUploader, type UploadedMedia } from "@/components/dashboard/file-uploader";
-import {
-  LocationPicker,
-  type MapLocation,
-} from "@/components/dashboard/location-picker";
+import type { UploadedMedia } from "@/components/dashboard/file-uploader";
+import type { MapLocation } from "@/components/dashboard/location-picker";
+import { FormSkeleton } from "@/components/dashboard/page-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,6 +32,30 @@ import {
   CATEGORY_LABELS,
   type IssueCategory,
 } from "@/lib/civic/constants";
+
+const FileUploader = dynamic(
+  () =>
+    import("@/components/dashboard/file-uploader").then(
+      (mod) => mod.FileUploader,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-24 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+    ),
+  },
+);
+
+const LocationPicker = dynamic(
+  () =>
+    import("@/components/dashboard/location-picker").then(
+      (mod) => mod.LocationPicker,
+    ),
+  {
+    ssr: false,
+    loading: () => <FormSkeleton />,
+  },
+);
 
 type NearbyIssue = {
   id: string;

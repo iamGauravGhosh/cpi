@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { AdminDashboard } from "@/components/dashboard/admin-dashboard";
 import { OfficerDashboard } from "@/components/dashboard/officer-dashboard";
+import { DashboardPageSkeleton } from "@/components/dashboard/page-skeleton";
 import { SupervisorDashboard } from "@/components/dashboard/supervisor-dashboard";
 import { UserDashboard } from "@/components/dashboard/user-dashboard";
 import { parseUserRole } from "@/lib/auth/roles";
@@ -20,17 +22,17 @@ export default async function DashboardPage() {
     role: session.user.role,
   };
 
-  if (role === "officer") {
-    return <OfficerDashboard user={user} />;
-  }
-
-  if (role === "supervisor") {
-    return <SupervisorDashboard user={user} />;
-  }
-
-  if (role === "admin") {
-    return <AdminDashboard user={user} />;
-  }
-
-  return <UserDashboard user={user} />;
+  return (
+    <Suspense fallback={<DashboardPageSkeleton />}>
+      {role === "officer" ? (
+        <OfficerDashboard user={user} />
+      ) : role === "supervisor" ? (
+        <SupervisorDashboard user={user} />
+      ) : role === "admin" ? (
+        <AdminDashboard user={user} />
+      ) : (
+        <UserDashboard user={user} />
+      )}
+    </Suspense>
+  );
 }
