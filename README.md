@@ -1,6 +1,6 @@
 # cpi
 
-Next.js app with shadcn/ui, Tailwind, Drizzle ORM, Postgres, and Better Auth.
+Next.js app with shadcn/ui, Tailwind, Drizzle ORM, Neon Postgres, and Better Auth.
 
 ## Setup
 
@@ -12,7 +12,8 @@ cp .env.example .env
 
 2. Fill in:
 
-- `DATABASE_URL` for local Postgres
+- `DATABASE_URL` for Neon (from the [Neon Console](https://console.neon.tech); include `sslmode=require`)
+- Optional `DATABASE_URL_UNPOOLED` for drizzle-kit migrate/push (direct host, not the `-pooler` endpoint)
 - `BETTER_AUTH_SECRET` (`openssl rand -base64 32`)
 - `BETTER_AUTH_URL` (`http://localhost:3000` locally)
 - `OPENROUTER_API_KEY` for AI classification and complaint drafts
@@ -21,7 +22,7 @@ cp .env.example .env
 
 Env vars are validated by t3-env on `pnpm dev` and `pnpm build`. Skip that check with `SKIP_ENV_VALIDATION=1` if needed. The OpenRouter, UploadThing, and Maps keys are optional so the dashboard still runs without them.
 
-3. Push the schema to Postgres:
+3. Push the schema to Neon:
 
 ```bash
 pnpm db:push
@@ -47,7 +48,7 @@ src/
   app/                 App Router pages and API routes
   components/          UI, auth forms, layout
   db/
-    index.ts           Drizzle + node-postgres client
+    index.ts           Drizzle + Neon serverless client
     schema/            Table definitions (one file per domain)
       auth.ts          Better Auth tables
       index.ts         Re-exports every schema file

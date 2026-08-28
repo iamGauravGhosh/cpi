@@ -1,8 +1,10 @@
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { Pool } from "@neondatabase/serverless";
+import { drizzle } from "drizzle-orm/neon-serverless";
 
 import { env } from "@/lib/env";
 import * as schema from "./schema";
+
+// WebSocket driver: neon-http cannot run interactive transactions.
 
 const globalForDb = globalThis as unknown as {
   pool: Pool | undefined;
