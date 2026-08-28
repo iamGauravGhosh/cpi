@@ -3,6 +3,7 @@
 import { AdvancedMarker, Map, Pin } from "@vis.gl/react-google-maps";
 import { MapPin } from "lucide-react";
 
+import { useMapColorScheme } from "@/components/dashboard/maps-provider";
 import { env } from "@/lib/env";
 
 export function IssueLocationMap({
@@ -17,6 +18,7 @@ export function IssueLocationMap({
   address?: string | null;
 }) {
   const apiKey = env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  const colorScheme = useMapColorScheme();
 
   if (!apiKey) {
     return (
@@ -28,11 +30,12 @@ export function IssueLocationMap({
   }
 
   return (
-    <div className="h-56 overflow-hidden rounded-xl ring-1 ring-foreground/10">
+    <div className="h-56 overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10">
       <Map
         defaultCenter={{ lat, lng }}
         defaultZoom={16}
         mapId="DEMO_MAP_ID"
+        colorScheme={colorScheme}
         gestureHandling="greedy"
         streetViewControl={false}
         mapTypeControl={false}

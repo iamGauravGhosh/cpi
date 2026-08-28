@@ -17,7 +17,7 @@ const areas = [
 
 export function CivicIssueMap() {
   return (
-    <div className="relative overflow-hidden rounded-2xl bg-[oklch(0.93_0.02_145)] ring-1 ring-foreground/10 dark:bg-[oklch(0.24_0.03_160)]">
+    <div className="relative overflow-hidden rounded-2xl bg-muted ring-1 ring-foreground/10">
       <svg
         viewBox="0 0 600 420"
         className="h-auto w-full"
@@ -25,11 +25,11 @@ export function CivicIssueMap() {
         aria-label="Civic issue map of a neighbourhood with unresolved reports"
       >
         <rect width="600" height="420" fill="currentColor" className="text-transparent" />
-        <rect x="36" y="28" width="168" height="118" rx="10" className="fill-emerald-700/25 dark:fill-emerald-400/20" />
-        <rect x="392" y="248" width="148" height="108" rx="10" className="fill-emerald-700/25 dark:fill-emerald-400/20" />
-        <rect x="430" y="40" width="120" height="72" rx="36" className="fill-sky-500/25 dark:fill-sky-400/20" />
+        <rect x="36" y="28" width="168" height="118" rx="10" className="fill-primary/20" />
+        <rect x="392" y="248" width="148" height="108" rx="10" className="fill-primary/20" />
+        <rect x="430" y="40" width="120" height="72" rx="36" className="fill-accent" />
 
-        <g className="stroke-foreground/25 dark:stroke-white/20" strokeWidth="10" fill="none" strokeLinecap="round">
+        <g className="stroke-foreground/20" strokeWidth="10" fill="none" strokeLinecap="round">
           <path d="M0 210 H600" />
           <path d="M0 120 H600" />
           <path d="M0 310 H600" />
@@ -46,7 +46,7 @@ export function CivicIssueMap() {
           <path d="M450 0 V420" />
         </g>
 
-        <g className="fill-foreground/10 dark:fill-white/8">
+        <g className="fill-foreground/10">
           <rect x="48" y="148" width="72" height="44" rx="4" />
           <rect x="168" y="148" width="88" height="44" rx="4" />
           <rect x="324" y="148" width="96" height="44" rx="4" />

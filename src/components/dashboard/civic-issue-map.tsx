@@ -7,13 +7,21 @@ import {
   Pin,
   useMap,
 } from "@vis.gl/react-google-maps";
+import { LocateFixed } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
+import { useMapColorScheme } from "@/components/dashboard/maps-provider";
 import { StatusBadge } from "@/components/dashboard/status-badge";
 import { SupportButton } from "@/components/dashboard/support-button";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  cityHintLocation,
+  isGeolocationError,
+  readBrowserLocation,
+} from "@/lib/civic/browser-location";
 import {
   CATEGORY_COLORS,
   CATEGORY_LABELS,
@@ -39,19 +47,103 @@ export type MapIssue = {
   supported: boolean;
 };
 
-function FitIssues({ issues }: { issues: MapIssue[] }) {
+type UserOrigin = {
+  lat: number;
+  lng: number;
+  precise: boolean;
+};
+
+const NEARBY_KM = 6;
+const NEIGHBOURHOOD_ZOOM = 14;
+const CITY_ZOOM = 12;
+
+function haversineKm(
+  from: { lat: number; lng: number },
+  to: { lat: number; lng: number },
+) {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(to.lat - from.lat);
+  const dLng = toRad(to.lng - from.lng);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(from.lat)) * Math.cos(toRad(to.lat)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function formatDistance(km: number) {
+  if (km < 1) {
+    return `${Math.max(1, Math.round(km * 1000))} m away`;
+  }
+  if (km < 10) {
+    return `${km.toFixed(1)} km away`;
+  }
+  return `${Math.round(km)} km away`;
+}
+
+function FitNearby({
+  origin,
+  issues,
+  locating,
+}: {
+  origin: UserOrigin | null;
+  issues: MapIssue[];
+  locating: boolean;
+}) {
   const map = useMap();
 
   useEffect(() => {
-    if (!map || issues.length === 0 || !window.google?.maps) {
+    if (!map || !window.google?.maps) {
       return;
     }
+
+    if (!origin && locating) {
+      return;
+    }
+
+    if (origin) {
+      const nearby = origin.precise
+        ? issues.filter(
+            (issue) =>
+              haversineKm(origin, {
+                lat: issue.latitude,
+                lng: issue.longitude,
+              }) <= NEARBY_KM,
+          )
+        : [];
+
+      if (nearby.length > 0) {
+        const bounds = new google.maps.LatLngBounds();
+        bounds.extend({ lat: origin.lat, lng: origin.lng });
+        for (const issue of nearby) {
+          bounds.extend({ lat: issue.latitude, lng: issue.longitude });
+        }
+        map.fitBounds(bounds, 80);
+        const listener = google.maps.event.addListenerOnce(map, "idle", () => {
+          const zoom = map.getZoom() ?? NEIGHBOURHOOD_ZOOM;
+          if (zoom > 16) {
+            map.setZoom(16);
+          } else if (zoom < 13) {
+            map.setZoom(13);
+          }
+        });
+        return () => google.maps.event.removeListener(listener);
+      }
+
+      map.panTo({ lat: origin.lat, lng: origin.lng });
+      map.setZoom(origin.precise ? NEIGHBOURHOOD_ZOOM : CITY_ZOOM);
+      return;
+    }
+
+    if (issues.length === 0) {
+      return;
+    }
+
     const bounds = new google.maps.LatLngBounds();
     for (const issue of issues) {
       bounds.extend({ lat: issue.latitude, lng: issue.longitude });
     }
     map.fitBounds(bounds, 64);
-  }, [map, issues]);
+  }, [map, origin, issues, locating]);
 
   return null;
 }
@@ -64,17 +156,87 @@ export function CivicIssueMap({
   className?: string;
 }) {
   const apiKey = env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  const colorScheme = useMapColorScheme();
   const [category, setCategory] = useState<IssueCategory | "all">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [origin, setOrigin] = useState<UserOrigin | null>(null);
+  const [locating, setLocating] = useState(true);
 
-  const visible = useMemo(
-    () =>
+  useEffect(() => {
+    let cancelled = false;
+
+    void cityHintLocation().then((hint) => {
+      if (cancelled || !hint) {
+        return;
+      }
+      setOrigin((current) =>
+        current?.precise ? current : { ...hint, precise: false },
+      );
+    });
+
+    void readBrowserLocation()
+      .then((location) => {
+        if (!cancelled) {
+          setOrigin({ lat: location.lat, lng: location.lng, precise: true });
+        }
+      })
+      .catch(() => {
+        // Keep the city hint when GPS is blocked or unavailable.
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLocating(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const visible = useMemo(() => {
+    const filtered =
       category === "all"
         ? issues
-        : issues.filter((issue) => issue.category === category),
-    [issues, category],
-  );
+        : issues.filter((issue) => issue.category === category);
+    if (!origin) {
+      return filtered;
+    }
+    return [...filtered].sort(
+      (left, right) =>
+        haversineKm(origin, { lat: left.latitude, lng: left.longitude }) -
+        haversineKm(origin, { lat: right.latitude, lng: right.longitude }),
+    );
+  }, [issues, category, origin]);
   const selected = visible.find((issue) => issue.id === selectedId) ?? null;
+
+  async function locateNearby() {
+    setLocating(true);
+    try {
+      const location = await readBrowserLocation();
+      setOrigin({ lat: location.lat, lng: location.lng, precise: true });
+    } catch (error) {
+      if (isGeolocationError(error)) {
+        toast.error(
+          error.code === error.PERMISSION_DENIED
+            ? "Location access is blocked. Allow it for this site in the browser settings."
+            : "Couldn't determine your location. Pan the map to your area.",
+        );
+      } else if (error instanceof Error) {
+        toast.error(error.message);
+      } else {
+        toast.error("Couldn't determine your location.");
+      }
+      if (!origin) {
+        const hint = await cityHintLocation();
+        if (hint) {
+          setOrigin({ ...hint, precise: false });
+        }
+      }
+    } finally {
+      setLocating(false);
+    }
+  }
 
   if (!apiKey) {
     return (
@@ -83,14 +245,14 @@ export function CivicIssueMap({
           Add NEXT_PUBLIC_GOOGLE_MAPS_API_KEY to load the live civic map. Issue
           pins are listed below until then.
         </p>
-        <IssueList issues={visible} />
+        <IssueList issues={visible} origin={origin} />
       </div>
     );
   }
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <FilterChip
           active={category === "all"}
           onClick={() => setCategory("all")}
@@ -105,17 +267,48 @@ export function CivicIssueMap({
             color={CATEGORY_COLORS[item]}
           />
         ))}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="ml-auto"
+          onClick={() => void locateNearby()}
+          disabled={locating}
+        >
+          <LocateFixed className="size-3.5" />
+          {locating ? "Finding…" : "Near me"}
+        </Button>
       </div>
-      <div className="h-[min(70vh,560px)] overflow-hidden rounded-xl ring-1 ring-foreground/10">
+      {origin ? (
+        <p className="text-xs text-muted-foreground">
+          {origin.precise
+            ? "Centered on your neighbourhood. Nearby reports are listed first."
+            : "Showing your city. Allow location to zoom into your neighbourhood."}
+        </p>
+      ) : null}
+      <div className="h-[min(70vh,560px)] overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10">
+        {origin || !locating ? (
         <Map
-          defaultCenter={DEFAULT_MAP_CENTER}
-          defaultZoom={12}
+          defaultCenter={origin ?? DEFAULT_MAP_CENTER}
+          defaultZoom={origin?.precise ? NEIGHBOURHOOD_ZOOM : CITY_ZOOM}
           mapId="DEMO_MAP_ID"
+          colorScheme={colorScheme}
           gestureHandling="greedy"
           streetViewControl={false}
           mapTypeControl={false}
         >
-          <FitIssues issues={visible} />
+          <FitNearby origin={origin} issues={visible} locating={locating} />
+          {origin ? (
+            <AdvancedMarker
+              position={{ lat: origin.lat, lng: origin.lng }}
+              title="Your location"
+            >
+              <div className="relative flex size-5 items-center justify-center">
+                <span className="absolute size-5 animate-ping rounded-full bg-primary/40" />
+                <span className="relative size-3 rounded-full bg-primary ring-2 ring-background" />
+              </div>
+            </AdvancedMarker>
+          ) : null}
           {visible.map((issue) => (
             <AdvancedMarker
               key={issue.id}
@@ -136,13 +329,23 @@ export function CivicIssueMap({
               onCloseClick={() => setSelectedId(null)}
               maxWidth={280}
             >
-              <div className="grid gap-2 p-1 text-sm text-zinc-900">
+              <div className="grid gap-2 p-1 text-sm text-popover-foreground">
                 <p className="font-medium">{selected.title}</p>
-                <p className="text-xs text-zinc-600">
+                <p className="text-xs text-muted-foreground">
                   {CATEGORY_LABELS[selected.category]}
                   {selected.area ? ` · ${selected.area}` : ""}
                 </p>
-                <p className="text-xs">{selected.affected} residents affected</p>
+                <p className="text-xs text-muted-foreground">
+                  {selected.affected} residents affected
+                  {origin
+                    ? ` · ${formatDistance(
+                        haversineKm(origin, {
+                          lat: selected.latitude,
+                          lng: selected.longitude,
+                        }),
+                      )}`
+                    : ""}
+                </p>
                 <div className="flex flex-wrap gap-2">
                   <Link
                     href={`/dashboard/complaints/${selected.id}`}
@@ -161,8 +364,13 @@ export function CivicIssueMap({
             </InfoWindow>
           ) : null}
         </Map>
+        ) : (
+          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+            Finding your area…
+          </div>
+        )}
       </div>
-      <IssueList issues={visible} />
+      <IssueList issues={visible} origin={origin} />
     </div>
   );
 }
@@ -195,7 +403,13 @@ function FilterChip({
   );
 }
 
-function IssueList({ issues }: { issues: MapIssue[] }) {
+function IssueList({
+  issues,
+  origin,
+}: {
+  issues: MapIssue[];
+  origin: UserOrigin | null;
+}) {
   if (issues.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -216,6 +430,14 @@ function IssueList({ issues }: { issues: MapIssue[] }) {
             <p className="mt-1 text-xs text-muted-foreground">
               {CATEGORY_LABELS[issue.category]}
               {issue.area ? ` · ${issue.area}` : ""}
+              {origin
+                ? ` · ${formatDistance(
+                    haversineKm(origin, {
+                      lat: issue.latitude,
+                      lng: issue.longitude,
+                    }),
+                  )}`
+                : ""}
               {` · ${issue.affected} affected`}
             </p>
           </div>

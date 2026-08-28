@@ -10,9 +10,7 @@ export const metadata: Metadata = {
   title: "Civic map",
 };
 
-export default async function CivicMapPage() {
-  const session = await requireSession();
-
+export default function CivicMapPage() {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
       <div>
@@ -20,19 +18,21 @@ export default async function CivicMapPage() {
           Civic issue map
         </h1>
         <p className="text-sm text-muted-foreground">
-          Recurring and unresolved problems, colour-coded by type. Confirm if
-          an existing pin affects you too.
+          Recurring and unresolved problems near you, colour-coded by type.
+          Confirm if an existing pin affects you too.
         </p>
       </div>
       <Suspense fallback={<MapSkeleton />}>
-        <CivicMapPanel userId={session.user.id} />
+        <CivicMapPanel />
       </Suspense>
     </div>
   );
 }
 
-async function CivicMapPanel({ userId }: { userId: string }) {
+async function CivicMapPanel() {
+  const session = await requireSession();
   const issues = await getPublicIssues();
+  const userId = session.user.id;
 
   return (
     <CivicIssueMap

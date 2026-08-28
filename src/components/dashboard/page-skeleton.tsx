@@ -22,10 +22,6 @@ export function DashboardNavSkeleton() {
   return <div className="h-11" aria-hidden="true" />;
 }
 
-export function SiteHeaderSkeleton() {
-  return <div className="h-14 border-b" aria-hidden="true" />;
-}
-
 export function MapSkeleton() {
   return (
     <div className="flex flex-col gap-3">

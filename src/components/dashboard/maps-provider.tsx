@@ -1,10 +1,28 @@
 "use client";
 
-import { APIProvider } from "@vis.gl/react-google-maps";
-import { useTheme } from "next-themes";
+import { APIProvider, ColorScheme } from "@vis.gl/react-google-maps";
+import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { env } from "@/lib/env";
+
+function subscribeHtmlTheme(onStoreChange: () => void) {
+  const observer = new MutationObserver(onStoreChange);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class"],
+  });
+  return () => observer.disconnect();
+}
+
+function htmlTheme() {
+  return document.documentElement.classList.contains("dark") ? "dark" : "light";
+}
+
+export function useMapColorScheme() {
+  const theme = useSyncExternalStore(subscribeHtmlTheme, htmlTheme, () => "light");
+  return theme === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT;
+}
 
 export function MapsProvider({
   children,
@@ -12,7 +30,7 @@ export function MapsProvider({
   children: React.ReactNode;
 }) {
   const apiKey = env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-  const { resolvedTheme } = useTheme();
+  const colorScheme = useMapColorScheme();
 
   if (!apiKey) {
     return children;
@@ -30,7 +48,9 @@ export function MapsProvider({
         );
       }}
     >
-      <div data-map-theme={resolvedTheme}>{children}</div>
+      <div data-map-theme={colorScheme === ColorScheme.DARK ? "dark" : "light"}>
+        {children}
+      </div>
     </APIProvider>
   );
 }

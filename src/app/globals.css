@@ -163,3 +163,17 @@ gmp-place-autocomplete {
   display: block;
   width: 100%;
 }
+
+[data-map-theme] .gm-style-iw-c,
+[data-map-theme] .gm-style-iw-d {
+  background: var(--popover) !important;
+  color: var(--popover-foreground) !important;
+}
+
+[data-map-theme] .gm-style-iw-tc::after {
+  background: var(--popover) !important;
+}
+
+[data-map-theme="dark"] .gm-style-iw-chr button {
+  filter: invert(1);
+}
