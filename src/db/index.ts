@@ -1,25 +1,53 @@
-import { Pool } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-serverless";
+import { neon, neonConfig } from "@neondatabase/serverless";
+import { drizzle } from "drizzle-orm/neon-http";
 
 import { env } from "@/lib/env";
 import * as schema from "./schema";
 
-// WebSocket driver: neon-http cannot run interactive transactions.
+const FETCH_ATTEMPTS = 3;
 
-const globalForDb = globalThis as unknown as {
-  pool: Pool | undefined;
-};
-
-const pool =
-  globalForDb.pool ??
-  new Pool({
-    connectionString: env.DATABASE_URL,
-  });
-
-if (env.NODE_ENV !== "production") {
-  globalForDb.pool = pool;
+function isRetryableFetchError(error: unknown) {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const name = "name" in error ? String(error.name) : "";
+  if (name === "AbortError") {
+    return false;
+  }
+  return (
+    name === "TypeError" ||
+    name === "NeonDbError" ||
+    ("message" in error &&
+      /fetch failed|ECONNRESET|ETIMEDOUT|UND_ERR|socket/i.test(
+        String(error.message),
+      ))
+  );
 }
 
-export const db = drizzle(pool, { schema });
+async function neonFetch(input: RequestInfo | URL, init?: RequestInit) {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < FETCH_ATTEMPTS; attempt++) {
+    try {
+      return await fetch(input, { ...init, cache: "no-store" });
+    } catch (error) {
+      lastError = error;
+      if (!isRetryableFetchError(error) || attempt === FETCH_ATTEMPTS - 1) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200 * 2 ** attempt));
+    }
+  }
+  throw lastError;
+}
+
+neonConfig.fetchFunction = neonFetch;
+
+// HTTP driver: Next.js is unreliable over long-lived Neon WebSockets.
+// Interactive db.transaction() is not supported; use db.batch() instead.
+const sql = neon(env.DATABASE_URL, {
+  fetchOptions: { cache: "no-store" },
+});
+
+export const db = drizzle({ client: sql, schema });
 export type Database = typeof db;
 export * from "./schema";

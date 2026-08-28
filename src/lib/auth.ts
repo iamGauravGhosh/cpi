@@ -40,7 +40,8 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, {
     provider: "pg",
     schema,
-    transaction: true,
+    // neon-http has no interactive transactions.
+    transaction: false,
   }),
   emailAndPassword: {
     enabled: true,
@@ -77,7 +78,9 @@ export const auth = betterAuth({
   ],
   advanced: {
     database: {
-      joins: true,
+      // Nested lateral joins over neon-http are flaky; two simple queries are
+      // more reliable for session + user lookup.
+      joins: false,
     },
   },
 });

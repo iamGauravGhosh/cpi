@@ -2,15 +2,14 @@
 
 import { APIProvider } from "@vis.gl/react-google-maps";
 import { useTheme } from "next-themes";
+import { toast } from "sonner";
 
 import { env } from "@/lib/env";
 
 export function MapsProvider({
   children,
-  libraries,
 }: {
   children: React.ReactNode;
-  libraries?: string[];
 }) {
   const apiKey = env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const { resolvedTheme } = useTheme();
@@ -22,9 +21,14 @@ export function MapsProvider({
   return (
     <APIProvider
       apiKey={apiKey}
-      libraries={libraries}
+      libraries={["places", "geocoding", "marker"]}
       language="en"
       region="IN"
+      onError={() => {
+        toast.error(
+          "Google Maps failed to load. Check the API key, billing, and HTTP referrer restrictions.",
+        );
+      }}
     >
       <div data-map-theme={resolvedTheme}>{children}</div>
     </APIProvider>

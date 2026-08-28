@@ -158,3 +158,8 @@
   transform-origin: center;
   animation: civic-pin-pulse 2.4s ease-out infinite;
 }
+
+gmp-place-autocomplete {
+  display: block;
+  width: 100%;
+}

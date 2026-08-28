@@ -2,13 +2,15 @@
 
 import {
   AdvancedMarker,
+  ColorScheme,
   Map,
   Pin,
   useMap,
   useMapsLibrary,
 } from "@vis.gl/react-google-maps";
 import { LocateFixed, MapPin } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useTheme } from "next-themes";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -24,6 +26,50 @@ export type MapLocation = {
   area?: string;
 };
 
+function geolocationMessage(error: GeolocationPositionError) {
+  switch (error.code) {
+    case error.PERMISSION_DENIED:
+      return "Location access is blocked. Allow it for this site in the browser settings.";
+    case error.POSITION_UNAVAILABLE:
+      return "Location is unavailable. Turn on system location services and try again.";
+    case error.TIMEOUT:
+      return "Timed out reading your location. Try again or drop a pin on the map.";
+    default:
+      return "Could not read your location.";
+  }
+}
+
+function readBrowserLocation() {
+  return new Promise<GeolocationCoordinates>((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error("Geolocation is not available in this browser."));
+      return;
+    }
+    if (!window.isSecureContext) {
+      reject(
+        new Error("Location requires https or localhost. Open the app from the same origin shown in the address bar."),
+      );
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (result) => resolve(result.coords),
+      (error) => {
+        if (error.code !== error.TIMEOUT) {
+          reject(error);
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (result) => resolve(result.coords),
+          reject,
+          { enableHighAccuracy: false, timeout: 20000, maximumAge: 60_000 },
+        );
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60_000 },
+    );
+  });
+}
+
 function MapCamera({ position }: { position: google.maps.LatLngLiteral }) {
   const map = useMap();
   const { lat, lng } = position;
@@ -33,6 +79,10 @@ function MapCamera({ position }: { position: google.maps.LatLngLiteral }) {
       return;
     }
     map.panTo({ lat, lng });
+    const zoom = map.getZoom() ?? 13;
+    if (zoom < 16) {
+      map.setZoom(16);
+    }
   }, [map, lat, lng]);
 
   return null;
@@ -43,49 +93,75 @@ function PlaceSearch({
 }: {
   onSelect: (location: MapLocation) => void;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const hostRef = useRef<HTMLDivElement>(null);
   const places = useMapsLibrary("places");
+  const onSelectRef = useRef(onSelect);
 
   useEffect(() => {
-    if (!places || !inputRef.current) {
+    onSelectRef.current = onSelect;
+  }, [onSelect]);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!places?.PlaceAutocompleteElement || !host) {
       return;
     }
 
-    const autocomplete = new places.Autocomplete(inputRef.current, {
-      fields: ["geometry", "formatted_address", "name", "address_components"],
-    });
-
-    const listener = autocomplete.addListener("place_changed", () => {
-      const place = autocomplete.getPlace();
-      const lat = place.geometry?.location?.lat();
-      const lng = place.geometry?.location?.lng();
-      if (lat == null || lng == null) {
-        return;
-      }
-
-      const area =
-        place.address_components?.find((part) =>
-          part.types.includes("sublocality_level_1"),
-        )?.long_name ??
-        place.address_components?.find((part) =>
-          part.types.includes("locality"),
-        )?.long_name;
-
-      onSelect({
-        lat,
-        lng,
-        address: place.formatted_address ?? place.name,
-        area,
+    const element: google.maps.places.PlaceAutocompleteElement =
+      new places.PlaceAutocompleteElement({
+        includedRegionCodes: ["in"],
+        placeholder: "Search an address or landmark",
+        requestedRegion: "IN",
       });
-    });
+    element.style.width = "100%";
+    host.replaceChildren(element);
 
-    return () => listener.remove();
-  }, [places, onSelect]);
+    const onPlaceSelect = (
+      event: google.maps.places.PlacePredictionSelectEvent,
+    ) => {
+      void (async () => {
+        const place = event.placePrediction.toPlace();
+        await place.fetchFields({
+          fields: [
+            "displayName",
+            "formattedAddress",
+            "location",
+            "addressComponents",
+          ],
+        });
+        const location = place.location;
+        if (!location) {
+          return;
+        }
+
+        const area =
+          place.addressComponents?.find((part) =>
+            part.types.includes("sublocality_level_1"),
+          )?.longText ??
+          place.addressComponents?.find((part) =>
+            part.types.includes("locality"),
+          )?.longText;
+
+        onSelectRef.current({
+          lat: location.lat(),
+          lng: location.lng(),
+          address: place.formattedAddress ?? place.displayName ?? undefined,
+          area: area ?? undefined,
+        });
+      })();
+    };
+
+    element.addEventListener("gmp-select", onPlaceSelect as EventListener);
+    return () => {
+      element.removeEventListener("gmp-select", onPlaceSelect as EventListener);
+      element.remove();
+    };
+  }, [places]);
 
   return (
-    <Input
-      ref={inputRef}
-      placeholder="Search an address or landmark"
+    <div
+      ref={hostRef}
+      className="min-h-9 w-full min-w-0 flex-1"
       aria-label="Search location"
     />
   );
@@ -147,25 +223,33 @@ export function LocationPicker({
   className?: string;
 }) {
   const apiKey = env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-  const position = value ?? DEFAULT_MAP_CENTER;
+  const { resolvedTheme } = useTheme();
+  const [locating, setLocating] = useState(false);
 
-  function useBrowserLocation() {
-    if (!navigator.geolocation) {
-      toast.error("Geolocation is not available in this browser.");
-      return;
+  async function useBrowserLocation() {
+    setLocating(true);
+    try {
+      const coords = await readBrowserLocation();
+      onChange({
+        lat: coords.latitude,
+        lng: coords.longitude,
+      });
+    } catch (error) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        typeof error.code === "number"
+      ) {
+        toast.error(geolocationMessage(error as GeolocationPositionError));
+      } else if (error instanceof Error) {
+        toast.error(error.message);
+      } else {
+        toast.error("Could not read your location.");
+      }
+    } finally {
+      setLocating(false);
     }
-    navigator.geolocation.getCurrentPosition(
-      (result) => {
-        onChange({
-          lat: result.coords.latitude,
-          lng: result.coords.longitude,
-          address: value?.address,
-          area: value?.area,
-        });
-      },
-      () => toast.error("Could not read your location."),
-      { enableHighAccuracy: true, timeout: 8000 },
-    );
   }
 
   if (!apiKey) {
@@ -236,9 +320,14 @@ export function LocationPicker({
             })
           }
         />
-        <Button type="button" variant="outline" onClick={useBrowserLocation}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => void useBrowserLocation()}
+          disabled={locating}
+        >
           <LocateFixed className="size-4" />
-          Use my location
+          {locating ? "Finding…" : "Use my location"}
         </Button>
       </div>
     );
@@ -250,9 +339,14 @@ export function LocationPicker({
         <div className="flex-1">
           <PlaceSearch onSelect={onChange} />
         </div>
-        <Button type="button" variant="outline" onClick={useBrowserLocation}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => void useBrowserLocation()}
+          disabled={locating}
+        >
           <LocateFixed className="size-4" />
-          Use my location
+          {locating ? "Finding…" : "Use my location"}
         </Button>
       </div>
       <div className="h-[320px] overflow-hidden rounded-xl ring-1 ring-foreground/10">
@@ -260,6 +354,9 @@ export function LocationPicker({
           defaultCenter={DEFAULT_MAP_CENTER}
           defaultZoom={13}
           mapId="DEMO_MAP_ID"
+          colorScheme={
+            resolvedTheme === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT
+          }
           gestureHandling="greedy"
           streetViewControl={false}
           mapTypeControl={false}
@@ -277,9 +374,9 @@ export function LocationPicker({
             });
           }}
         >
-          <MapCamera position={position} />
           {value ? (
             <>
+              <MapCamera position={value} />
               <ReverseGeocode location={value} onResolved={onChange} />
               <AdvancedMarker position={value}>
                 <Pin background="#0f766e" borderColor="#fff" glyphColor="#fff" />

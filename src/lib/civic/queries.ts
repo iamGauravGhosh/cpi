@@ -1,6 +1,18 @@
 import "server-only";
 
-import { and, count, desc, eq, gte, lte, ne, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lte,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 
@@ -69,34 +81,20 @@ export const getIssueById = cache(async (id: string) => {
 });
 
 export const getUserIssues = cache(async (userId: string) => {
-  const [owned, supported] = await Promise.all([
-    db.query.civicIssue.findMany({
-      where: eq(civicIssue.reporterId, userId),
-      columns: issueListColumns,
-      with: issueListRelations,
-      orderBy: desc(civicIssue.createdAt),
-    }),
-    db.query.issueSupport.findMany({
-      where: eq(issueSupport.userId, userId),
-      with: {
-        issue: {
-          columns: issueListColumns,
-          with: issueListRelations,
-        },
-      },
-    }),
-  ]);
+  const supportedIds = db
+    .select({ issueId: issueSupport.issueId })
+    .from(issueSupport)
+    .where(eq(issueSupport.userId, userId));
 
-  const byId = new Map(owned.map((issue) => [issue.id, issue]));
-  for (const row of supported) {
-    if (row.issue && !byId.has(row.issue.id)) {
-      byId.set(row.issue.id, row.issue);
-    }
-  }
-
-  return [...byId.values()].sort(
-    (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
-  );
+  return db.query.civicIssue.findMany({
+    where: or(
+      eq(civicIssue.reporterId, userId),
+      inArray(civicIssue.id, supportedIds),
+    ),
+    columns: issueListColumns,
+    with: issueListRelations,
+    orderBy: desc(civicIssue.createdAt),
+  });
 });
 
 export async function getPublicIssues() {

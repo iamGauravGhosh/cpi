@@ -117,33 +117,41 @@ export async function createIssueAction(input: z.infer<typeof createIssueSchema>
     data.photoUrl ??
     data.attachments?.find((file) => file.type.startsWith("image/"))?.url;
 
-  await db.transaction(async (tx) => {
-    await tx.insert(civicIssue).values({
-      id,
-      reporterId: session.user.id,
-      title: data.title,
-      description: data.description,
-      category: data.category,
-      department: data.department,
-      authority: data.authority,
-      officialPortal: data.officialPortal,
-      officialPortalUrl: data.officialPortalUrl,
-      filingInstructions: data.filingInstructions,
-      requiredInformation: data.requiredInformation,
-      expectedProcess: data.expectedProcess,
-      generatedSubject: data.generatedSubject,
-      generatedBody: data.generatedBody,
-      waitDays: data.waitDays ?? 7,
-      latitude: data.latitude,
-      longitude: data.longitude,
-      address: data.address,
-      area: data.area,
-      photoUrl,
-      status: "reported",
-    });
+  const insertIssue = db.insert(civicIssue).values({
+    id,
+    reporterId: session.user.id,
+    title: data.title,
+    description: data.description,
+    category: data.category,
+    department: data.department,
+    authority: data.authority,
+    officialPortal: data.officialPortal,
+    officialPortalUrl: data.officialPortalUrl,
+    filingInstructions: data.filingInstructions,
+    requiredInformation: data.requiredInformation,
+    expectedProcess: data.expectedProcess,
+    generatedSubject: data.generatedSubject,
+    generatedBody: data.generatedBody,
+    waitDays: data.waitDays ?? 7,
+    latitude: data.latitude,
+    longitude: data.longitude,
+    address: data.address,
+    area: data.area,
+    photoUrl,
+    status: "reported",
+  });
+  const insertEvent = db.insert(issueEvent).values({
+    id: newId(),
+    issueId: id,
+    actorId: session.user.id,
+    type: "reported",
+    message: "Issue reported and classified.",
+  });
 
-    if (data.attachments?.length) {
-      await tx.insert(issueAttachment).values(
+  if (data.attachments?.length) {
+    await db.batch([
+      insertIssue,
+      db.insert(issueAttachment).values(
         data.attachments.map((file) => ({
           id: newId(),
           issueId: id,
@@ -152,17 +160,12 @@ export async function createIssueAction(input: z.infer<typeof createIssueSchema>
           name: file.name,
           type: file.type,
         })),
-      );
-    }
-
-    await tx.insert(issueEvent).values({
-      id: newId(),
-      issueId: id,
-      actorId: session.user.id,
-      type: "reported",
-      message: "Issue reported and classified.",
-    });
-  });
+      ),
+      insertEvent,
+    ]);
+  } else {
+    await db.batch([insertIssue, insertEvent]);
+  }
 
   revalidateCivic(id);
   return { ok: true as const, id };
@@ -189,22 +192,22 @@ export async function saveOfficialReferenceAction(input: {
   const nextStatus: IssueStatus =
     issue.status === "reported" ? "filed" : issue.status;
 
-  await db.transaction(async (tx) => {
-    await tx
+  await db.batch([
+    db
       .update(civicIssue)
       .set({
         officialReference: reference,
         status: nextStatus,
       })
-      .where(eq(civicIssue.id, issue.id));
-    await tx.insert(issueEvent).values({
+      .where(eq(civicIssue.id, issue.id)),
+    db.insert(issueEvent).values({
       id: newId(),
       issueId: issue.id,
       actorId: session.user.id,
       type: "filed",
       message: `Official reference saved: ${reference}.`,
-    });
-  });
+    }),
+  ]);
 
   revalidateCivic(issue.id);
   return { ok: true as const };
@@ -239,22 +242,22 @@ export async function updateIssueStatusAction(input: {
     };
   }
 
-  await db.transaction(async (tx) => {
-    await tx
+  await db.batch([
+    db
       .update(civicIssue)
       .set({
         status: input.status,
         resolvedAt: input.status === "resolved" ? new Date() : issue.resolvedAt,
       })
-      .where(eq(civicIssue.id, issue.id));
-    await tx.insert(issueEvent).values({
+      .where(eq(civicIssue.id, issue.id)),
+    db.insert(issueEvent).values({
       id: newId(),
       issueId: issue.id,
       actorId: session.user.id,
       type: "status",
       message: `Status updated to ${input.status.replace("_", " ")}.`,
-    });
-  });
+    }),
+  ]);
 
   revalidateCivic(issue.id);
   return { ok: true as const };
@@ -298,20 +301,20 @@ export async function supportIssueAction(issueId: string) {
     return { ok: false as const, error: "You have already marked this issue." };
   }
 
-  await db.transaction(async (tx) => {
-    await tx.insert(issueSupport).values({
+  await db.batch([
+    db.insert(issueSupport).values({
       id: newId(),
       issueId,
       userId: session.user.id,
-    });
-    await tx.insert(issueEvent).values({
+    }),
+    db.insert(issueEvent).values({
       id: newId(),
       issueId,
       actorId: session.user.id,
       type: "supported",
       message: "Another resident confirmed this issue affects them too.",
-    });
-  });
+    }),
+  ]);
 
   revalidateCivic(issueId);
   return { ok: true as const };
@@ -344,8 +347,8 @@ export async function escalateIssueAction(issueId: string) {
     kind,
   });
 
-  await db.transaction(async (tx) => {
-    await tx
+  await db.batch([
+    db
       .update(civicIssue)
       .set(
         kind === "rti"
@@ -356,8 +359,8 @@ export async function escalateIssueAction(issueId: string) {
               escalatedAt: new Date(),
             },
       )
-      .where(eq(civicIssue.id, issue.id));
-    await tx.insert(issueEvent).values({
+      .where(eq(civicIssue.id, issue.id)),
+    db.insert(issueEvent).values({
       id: newId(),
       issueId: issue.id,
       actorId: session.user.id,
@@ -366,8 +369,8 @@ export async function escalateIssueAction(issueId: string) {
         kind === "rti"
           ? "RTI / appeal draft generated."
           : "Complaint escalated to a higher authority.",
-    });
-  });
+    }),
+  ]);
 
   revalidateCivic(issue.id);
   return { ok: true as const, draft, kind };

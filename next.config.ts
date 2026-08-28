@@ -6,10 +6,11 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  partialPrefetching: true,
   reactCompiler: true,
   allowedDevOrigins: ["127.0.0.1"],
   experimental: {
-    optimizePackageImports: ["@base-ui/react", "@vis.gl/react-google-maps"],
+    optimizePackageImports: ["@base-ui/react"],
   },
   images: {
     formats: ["image/avif", "image/webp"],
@@ -41,7 +42,11 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  serverExternalPackages: ["@uploadthing/react", "uploadthing"],
+  serverExternalPackages: [
+    "@neondatabase/serverless",
+    "@uploadthing/react",
+    "uploadthing",
+  ],
 };
 
 export default nextConfig;
