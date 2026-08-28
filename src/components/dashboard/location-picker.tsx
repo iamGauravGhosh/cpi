@@ -15,6 +15,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { reverseGeocodeAction } from "@/lib/civic/actions";
 import { DEFAULT_MAP_CENTER } from "@/lib/civic/constants";
 import { env } from "@/lib/env";
 import { cn } from "@/lib/utils";
@@ -31,46 +32,186 @@ function geolocationMessage(error: GeolocationPositionError) {
     case error.PERMISSION_DENIED:
       return "Location access is blocked. Allow it for this site in the browser settings.";
     case error.POSITION_UNAVAILABLE:
-      return "Location is unavailable. Turn on system location services and try again.";
+      return "Couldn't determine your location. Search an address or drop a pin on the map.";
     case error.TIMEOUT:
       return "Timed out reading your location. Try again or drop a pin on the map.";
     default:
-      return "Could not read your location.";
+      return "Could not read your location. Search an address or drop a pin on the map.";
   }
 }
 
-function readBrowserLocation() {
-  return new Promise<GeolocationCoordinates>((resolve, reject) => {
-    if (!navigator.geolocation) {
-      reject(new Error("Geolocation is not available in this browser."));
-      return;
-    }
-    if (!window.isSecureContext) {
-      reject(
-        new Error("Location requires https or localhost. Open the app from the same origin shown in the address bar."),
-      );
-      return;
-    }
+function isGeolocationError(error: unknown): error is GeolocationPositionError {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof error.code === "number"
+  );
+}
 
+function requestPosition(options: PositionOptions) {
+  return new Promise<GeolocationCoordinates>((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(
       (result) => resolve(result.coords),
-      (error) => {
-        if (error.code !== error.TIMEOUT) {
-          reject(error);
-          return;
-        }
-        navigator.geolocation.getCurrentPosition(
-          (result) => resolve(result.coords),
-          reject,
-          { enableHighAccuracy: false, timeout: 20000, maximumAge: 60_000 },
-        );
-      },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60_000 },
+      reject,
+      options,
     );
   });
 }
 
-function MapCamera({ position }: { position: google.maps.LatLngLiteral }) {
+function watchPositionOnce(options: PositionOptions, waitMs: number) {
+  return new Promise<GeolocationCoordinates>((resolve, reject) => {
+    let settled = false;
+    const watchId = navigator.geolocation.watchPosition(
+      (result) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        window.clearTimeout(timer);
+        navigator.geolocation.clearWatch(watchId);
+        resolve(result.coords);
+      },
+      (error) => {
+        if (settled || error.code !== error.PERMISSION_DENIED) {
+          return;
+        }
+        settled = true;
+        window.clearTimeout(timer);
+        navigator.geolocation.clearWatch(watchId);
+        reject(error);
+      },
+      { ...options, timeout: Infinity },
+    );
+    const timer = window.setTimeout(() => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      navigator.geolocation.clearWatch(watchId);
+      reject(
+        Object.assign(new Error("Timed out reading your location."), {
+          code: 3,
+          PERMISSION_DENIED: 1,
+          POSITION_UNAVAILABLE: 2,
+          TIMEOUT: 3,
+        }),
+      );
+    }, waitMs);
+  });
+}
+
+async function cityHintLocation(): Promise<MapLocation | null> {
+  try {
+    const response = await fetch("https://ipapi.co/json/", {
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const data: unknown = await response.json();
+    if (typeof data !== "object" || data === null) {
+      return null;
+    }
+    const lat = Number("latitude" in data ? data.latitude : NaN);
+    const lng = Number("longitude" in data ? data.longitude : NaN);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return null;
+    }
+    return { lat, lng };
+  } catch {
+    return null;
+  }
+}
+
+function coordsToLocation(coords: GeolocationCoordinates): MapLocation {
+  return { lat: coords.latitude, lng: coords.longitude };
+}
+
+async function readBrowserLocation(): Promise<MapLocation> {
+  if (!navigator.geolocation) {
+    throw new Error("Geolocation is not available in this browser.");
+  }
+  if (!window.isSecureContext) {
+    throw new Error(
+      "Location requires https or localhost. Open the app from the same origin shown in the address bar.",
+    );
+  }
+
+  let permissionState: PermissionState | undefined;
+  try {
+    permissionState = (
+      await navigator.permissions?.query({ name: "geolocation" })
+    )?.state;
+  } catch {
+    // Safari and some Chromium builds reject this query.
+  }
+  if (permissionState === "denied") {
+    throw new Error(
+      "Location access is blocked. Allow it for this site in the browser settings.",
+    );
+  }
+
+  const preferGps =
+    navigator.maxTouchPoints > 1 || /Mobi|Android/i.test(navigator.userAgent);
+  const attempts: PositionOptions[] = preferGps
+    ? [
+        { enableHighAccuracy: true, timeout: 10_000, maximumAge: 30_000 },
+        { enableHighAccuracy: false, timeout: 12_000, maximumAge: 5 * 60_000 },
+      ]
+    : [
+        { enableHighAccuracy: false, timeout: 10_000, maximumAge: 5 * 60_000 },
+        { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 },
+      ];
+
+  let lastError: unknown;
+  let locationServiceDown = false;
+  for (const options of attempts) {
+    const started = performance.now();
+    try {
+      return coordsToLocation(await requestPosition(options));
+    } catch (error) {
+      lastError = error;
+      if (isGeolocationError(error) && error.code === error.PERMISSION_DENIED) {
+        throw error;
+      }
+      if (
+        isGeolocationError(error) &&
+        error.code === error.POSITION_UNAVAILABLE &&
+        performance.now() - started < 1500
+      ) {
+        locationServiceDown = true;
+        break;
+      }
+    }
+  }
+
+  if (!locationServiceDown) {
+    try {
+      return coordsToLocation(
+        await watchPositionOnce(
+          { enableHighAccuracy: preferGps, maximumAge: 0 },
+          preferGps ? 12_000 : 6_000,
+        ),
+      );
+    } catch (error) {
+      lastError = error;
+      if (isGeolocationError(error) && error.code === error.PERMISSION_DENIED) {
+        throw error;
+      }
+    }
+  }
+
+  throw lastError ?? new Error("Could not read your location.");
+}
+
+function MapCamera({
+  position,
+  minZoom = 16,
+}: {
+  position: google.maps.LatLngLiteral;
+  minZoom?: number;
+}) {
   const map = useMap();
   const { lat, lng } = position;
 
@@ -80,10 +221,10 @@ function MapCamera({ position }: { position: google.maps.LatLngLiteral }) {
     }
     map.panTo({ lat, lng });
     const zoom = map.getZoom() ?? 13;
-    if (zoom < 16) {
-      map.setZoom(16);
+    if (zoom < minZoom) {
+      map.setZoom(minZoom);
     }
-  }, [map, lat, lng]);
+  }, [map, lat, lng, minZoom]);
 
   return null;
 }
@@ -174,7 +315,6 @@ function ReverseGeocode({
   location: MapLocation;
   onResolved: (location: MapLocation) => void;
 }) {
-  const geocoding = useMapsLibrary("geocoding");
   const onResolvedRef = useRef(onResolved);
   const areaRef = useRef(location.area);
   const { lat, lng } = location;
@@ -185,30 +325,25 @@ function ReverseGeocode({
   }, [onResolved, location.area]);
 
   useEffect(() => {
-    if (!geocoding) {
-      return;
-    }
-    const geocoder = new geocoding.Geocoder();
-    void geocoder.geocode({ location: { lat, lng } }, (results, status) => {
-      if (status !== "OK" || !results?.[0]) {
-        return;
-      }
-      const result = results[0];
-      const resolvedArea =
-        result.address_components.find((part) =>
-          part.types.includes("sublocality_level_1"),
-        )?.long_name ??
-        result.address_components.find((part) =>
-          part.types.includes("locality"),
-        )?.long_name;
-      onResolvedRef.current({
-        lat,
-        lng,
-        address: result.formatted_address,
-        area: resolvedArea ?? areaRef.current,
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void reverseGeocodeAction({ lat, lng }).then((result) => {
+        if (cancelled || !result?.address) {
+          return;
+        }
+        onResolvedRef.current({
+          lat,
+          lng,
+          address: result.address,
+          area: result.area ?? areaRef.current,
+        });
       });
-    });
-  }, [geocoding, lat, lng]);
+    }, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [lat, lng]);
 
   return null;
 }
@@ -225,27 +360,27 @@ export function LocationPicker({
   const apiKey = env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const { resolvedTheme } = useTheme();
   const [locating, setLocating] = useState(false);
+  const [mapHint, setMapHint] = useState<MapLocation | null>(null);
 
   async function useBrowserLocation() {
     setLocating(true);
     try {
-      const coords = await readBrowserLocation();
-      onChange({
-        lat: coords.latitude,
-        lng: coords.longitude,
-      });
+      const location = await readBrowserLocation();
+      setMapHint(null);
+      onChange(location);
     } catch (error) {
-      if (
-        error &&
-        typeof error === "object" &&
-        "code" in error &&
-        typeof error.code === "number"
-      ) {
-        toast.error(geolocationMessage(error as GeolocationPositionError));
+      if (isGeolocationError(error)) {
+        toast.error(geolocationMessage(error));
       } else if (error instanceof Error) {
         toast.error(error.message);
       } else {
         toast.error("Could not read your location.");
+      }
+      if (!value) {
+        const hint = await cityHintLocation();
+        if (hint) {
+          setMapHint(hint);
+        }
       }
     } finally {
       setLocating(false);
@@ -382,6 +517,8 @@ export function LocationPicker({
                 <Pin background="#0f766e" borderColor="#fff" glyphColor="#fff" />
               </AdvancedMarker>
             </>
+          ) : mapHint ? (
+            <MapCamera position={mapHint} minZoom={12} />
           ) : null}
         </Map>
       </div>
@@ -390,7 +527,9 @@ export function LocationPicker({
         {value?.address ||
           (value
             ? `${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}`
-            : "Click the map to drop a pin.")}
+            : mapHint
+              ? "Showing your city. Click the map to drop a pin."
+              : "Click the map to drop a pin.")}
         {value?.area ? ` · ${value.area}` : ""}
       </p>
     </div>

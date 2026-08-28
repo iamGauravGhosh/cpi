@@ -21,7 +21,7 @@ export function MapsProvider({
   return (
     <APIProvider
       apiKey={apiKey}
-      libraries={["places", "geocoding", "marker"]}
+      libraries={["places", "marker"]}
       language="en"
       region="IN"
       onError={() => {

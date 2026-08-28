@@ -18,6 +18,7 @@ import {
   type IssueStatus,
 } from "@/lib/civic/constants";
 import { daysSince, isEscalationDue } from "@/lib/civic/format";
+import { reverseGeocode } from "@/lib/civic/geocode";
 import {
   CIVIC_ISSUES_TAG,
   findNearbyIssues,
@@ -71,6 +72,26 @@ function revalidateCivic(issueId?: string) {
   revalidatePath("/dashboard", "layout");
   if (issueId) {
     revalidatePath(`/dashboard/complaints/${issueId}`);
+  }
+}
+
+const reverseGeocodeSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+
+export async function reverseGeocodeAction(
+  input: z.infer<typeof reverseGeocodeSchema>,
+) {
+  await requireSession();
+  const parsed = reverseGeocodeSchema.safeParse(input);
+  if (!parsed.success) {
+    return null;
+  }
+  try {
+    return await reverseGeocode(parsed.data.lat, parsed.data.lng);
+  } catch {
+    return null;
   }
 }
 
