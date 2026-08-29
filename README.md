@@ -19,6 +19,7 @@ cp .env.example .env
 - `OPENROUTER_API_KEY` for AI classification and complaint drafts
 - `UPLOADTHING_TOKEN` for photos and PDFs
 - `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` for the location picker and civic map
+- Optional `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` for cloud-based map styling. Import `src/lib/civic/map-styles/civic-light.json` and `civic-dark.json` in [Map styles](https://console.cloud.google.com/google/maps-apis/studio/styles), attach the style to a Map ID, and set that ID here. Without it, maps still use the same civic palette via embedded JSON.
 
 Env vars are validated by t3-env on `pnpm dev` and `pnpm build`. Skip that check with `SKIP_ENV_VALIDATION=1` if needed. The OpenRouter, UploadThing, and Maps keys are optional so the dashboard still runs without them.
 

@@ -170,6 +170,14 @@ gmp-place-autocomplete {
   color: var(--popover-foreground) !important;
 }
 
+[data-map-theme="light"] .civic-google-map {
+  background: #f4efe6;
+}
+
+[data-map-theme="dark"] .civic-google-map {
+  background: #161c26;
+}
+
 [data-map-theme] .gm-style-iw-tc::after {
   background: var(--popover) !important;
 }

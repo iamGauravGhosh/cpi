@@ -16,11 +16,13 @@ export const env = createEnv({
   },
   client: {
     NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: z.string().min(1).optional(),
+    NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID: z.string().min(1).optional(),
   },
   // Next.js >= 13.4.4 only needs client vars destructured here.
   experimental__runtimeEnv: {
     NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:
       process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY,
+    NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID,
   },
   emptyStringAsUndefined: true,
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,

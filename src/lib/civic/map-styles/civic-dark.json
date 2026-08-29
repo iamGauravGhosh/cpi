@@ -1,0 +1,285 @@
+{
+  "variant": "dark",
+  "backgroundColor": "#161c26",
+  "metadata": {
+    "name": "Civic Night",
+    "description": "Dark teal civic atlas. Dim land and muted roads so category pins stay readable at night. Import in Google Cloud Console → Map styles → Create style → JSON, then attach to a Map ID."
+  },
+  "styles": [
+    {
+      "id": "natural.land",
+      "geometry": {
+        "fillColor": "#161c26"
+      }
+    },
+    {
+      "id": "natural.base",
+      "geometry": {
+        "fillColor": "#12171f"
+      }
+    },
+    {
+      "id": "natural.land.landCover",
+      "geometry": {
+        "fillColor": "#1a2420"
+      }
+    },
+    {
+      "id": "natural.land.landCover.forest",
+      "geometry": {
+        "fillColor": "#1e2c26"
+      }
+    },
+    {
+      "id": "natural.land.landCover.crops",
+      "geometry": {
+        "fillColor": "#222c24"
+      }
+    },
+    {
+      "id": "natural.land.landCover.sand",
+      "geometry": {
+        "fillColor": "#2a2620"
+      }
+    },
+    {
+      "id": "natural.land.landCover.shrub",
+      "geometry": {
+        "fillColor": "#1c2824"
+      }
+    },
+    {
+      "id": "natural.water",
+      "geometry": {
+        "fillColor": "#1c3d45"
+      },
+      "label": {
+        "textFillColor": "#9ec4c8",
+        "textStrokeColor": "#12171f"
+      }
+    },
+    {
+      "id": "natural.water.ocean",
+      "geometry": {
+        "fillColor": "#17343c"
+      }
+    },
+    {
+      "id": "natural.water.lake",
+      "geometry": {
+        "fillColor": "#1c3d45"
+      }
+    },
+    {
+      "id": "natural.water.river",
+      "geometry": {
+        "fillColor": "#245058",
+        "strokeColor": "#2e6670"
+      }
+    },
+    {
+      "id": "infrastructure.urbanArea",
+      "geometry": {
+        "fillColor": "#1a212c"
+      }
+    },
+    {
+      "id": "infrastructure.building",
+      "geometry": {
+        "fillColor": "#222a36",
+        "strokeColor": "#2c3544",
+        "strokeOpacity": 0.8
+      },
+      "label": {
+        "visible": false
+      }
+    },
+    {
+      "id": "infrastructure.building.commercial",
+      "geometry": {
+        "fillColor": "#262f3c"
+      }
+    },
+    {
+      "id": "infrastructure.roadNetwork.road.highway",
+      "geometry": {
+        "fillColor": "#3e4a58",
+        "strokeColor": "#2c3544"
+      },
+      "label": {
+        "textFillColor": "#d5dde2",
+        "textStrokeColor": "#161c26"
+      }
+    },
+    {
+      "id": "infrastructure.roadNetwork.road.arterial",
+      "geometry": {
+        "fillColor": "#323c4d",
+        "strokeColor": "#252c38"
+      },
+      "label": {
+        "textFillColor": "#c5d0d6",
+        "textStrokeColor": "#161c26"
+      }
+    },
+    {
+      "id": "infrastructure.roadNetwork.road.local",
+      "geometry": {
+        "fillColor": "#2a3342",
+        "strokeColor": "#1f2630"
+      },
+      "label": {
+        "textFillColor": "#9aa7b0",
+        "textStrokeColor": "#161c26"
+      }
+    },
+    {
+      "id": "infrastructure.roadNetwork.noTraffic.trail",
+      "geometry": {
+        "fillColor": "#3a342c",
+        "strokeColor": "#2a2620"
+      }
+    },
+    {
+      "id": "infrastructure.roadNetwork.roadShield",
+      "label": {
+        "visible": false
+      }
+    },
+    {
+      "id": "infrastructure.roadNetwork.roadSign",
+      "label": {
+        "visible": false
+      }
+    },
+    {
+      "id": "infrastructure.railwayTrack",
+      "geometry": {
+        "fillColor": "#3a4250",
+        "strokeColor": "#2a3342"
+      }
+    },
+    {
+      "id": "infrastructure.transitStation",
+      "label": {
+        "pinFillColor": "#7ec8d0",
+        "pinGlyphColor": "#122226",
+        "pinOutlineColor": "#161c26",
+        "textFillColor": "#b7e0e4",
+        "textStrokeColor": "#161c26"
+      }
+    },
+    {
+      "id": "political",
+      "geometry": {
+        "strokeColor": "#3a4250",
+        "strokeOpacity": 0.85
+      },
+      "label": {
+        "textFillColor": "#c5d0d6",
+        "textStrokeColor": "#161c26"
+      }
+    },
+    {
+      "id": "political.neighborhood",
+      "label": {
+        "textFillColor": "#8b9aa3",
+        "textStrokeColor": "#161c26"
+      }
+    },
+    {
+      "id": "political.landParcel",
+      "geometry": {
+        "visible": false
+      },
+      "label": {
+        "visible": false
+      }
+    },
+    {
+      "id": "pointOfInterest",
+      "geometry": {
+        "visible": false
+      },
+      "label": {
+        "visible": false
+      }
+    },
+    {
+      "id": "pointOfInterest.recreation.park",
+      "geometry": {
+        "visible": true,
+        "fillColor": "#1e2c26"
+      },
+      "label": {
+        "visible": true,
+        "textFillColor": "#9bb39a",
+        "textStrokeColor": "#161c26",
+        "pinFillColor": "#6b8f6a"
+      }
+    },
+    {
+      "id": "pointOfInterest.recreation.natureReserve",
+      "geometry": {
+        "visible": true,
+        "fillColor": "#1c2a24"
+      },
+      "label": {
+        "visible": true,
+        "textFillColor": "#9bb39a",
+        "textStrokeColor": "#161c26"
+      }
+    },
+    {
+      "id": "pointOfInterest.emergency",
+      "geometry": {
+        "visible": true
+      },
+      "label": {
+        "visible": true,
+        "pinFillColor": "#e07a70",
+        "pinGlyphColor": "#1a1210",
+        "pinOutlineColor": "#161c26",
+        "textFillColor": "#f0b8b2",
+        "textStrokeColor": "#161c26"
+      }
+    },
+    {
+      "id": "pointOfInterest.other.government",
+      "geometry": {
+        "visible": true,
+        "fillColor": "#24303c"
+      },
+      "label": {
+        "visible": true,
+        "pinFillColor": "#7ec8d0",
+        "pinGlyphColor": "#122226",
+        "pinOutlineColor": "#161c26",
+        "textFillColor": "#b7e0e4",
+        "textStrokeColor": "#161c26"
+      }
+    },
+    {
+      "id": "pointOfInterest.other.school",
+      "label": {
+        "visible": true,
+        "pinFillColor": "#8aa0c0",
+        "pinGlyphColor": "#12161c",
+        "pinOutlineColor": "#161c26",
+        "textFillColor": "#c5d0e0",
+        "textStrokeColor": "#161c26"
+      }
+    },
+    {
+      "id": "pointOfInterest.transit",
+      "label": {
+        "visible": true,
+        "pinFillColor": "#7ec8d0",
+        "pinGlyphColor": "#122226",
+        "pinOutlineColor": "#161c26",
+        "textFillColor": "#b7e0e4",
+        "textStrokeColor": "#161c26"
+      }
+    }
+  ]
+}

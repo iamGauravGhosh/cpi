@@ -1,9 +1,10 @@
 "use client";
 
 import { APIProvider, ColorScheme } from "@vis.gl/react-google-maps";
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
+import { civicMapUsesCloudStyle, getCivicMapProps } from "@/lib/civic/map-styles";
 import { env } from "@/lib/env";
 
 function subscribeHtmlTheme(onStoreChange: () => void) {
@@ -22,6 +23,11 @@ function htmlTheme() {
 export function useMapColorScheme() {
   const theme = useSyncExternalStore(subscribeHtmlTheme, htmlTheme, () => "light");
   return theme === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT;
+}
+
+export function useCivicMapProps() {
+  const colorScheme = useMapColorScheme();
+  return useMemo(() => getCivicMapProps(colorScheme), [colorScheme]);
 }
 
 export function MapsProvider({
@@ -48,7 +54,10 @@ export function MapsProvider({
         );
       }}
     >
-      <div data-map-theme={colorScheme === ColorScheme.DARK ? "dark" : "light"}>
+      <div
+        data-map-theme={colorScheme === ColorScheme.DARK ? "dark" : "light"}
+        data-map-style={civicMapUsesCloudStyle() ? "cloud" : "json"}
+      >
         {children}
       </div>
     </APIProvider>

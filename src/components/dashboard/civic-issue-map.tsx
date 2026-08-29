@@ -1,18 +1,13 @@
 "use client";
 
-import {
-  AdvancedMarker,
-  InfoWindow,
-  Map,
-  Pin,
-  useMap,
-} from "@vis.gl/react-google-maps";
+import { InfoWindow, useMap } from "@vis.gl/react-google-maps";
 import { LocateFixed } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { useMapColorScheme } from "@/components/dashboard/maps-provider";
+import { CivicMap } from "@/components/dashboard/civic-map";
+import { CivicMapPin, CivicOriginMarker } from "@/components/dashboard/civic-map-pin";
 import { StatusBadge } from "@/components/dashboard/status-badge";
 import { SupportButton } from "@/components/dashboard/support-button";
 import { Badge } from "@/components/ui/badge";
@@ -156,7 +151,6 @@ export function CivicIssueMap({
   className?: string;
 }) {
   const apiKey = env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-  const colorScheme = useMapColorScheme();
   const [category, setCategory] = useState<IssueCategory | "all">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [origin, setOrigin] = useState<UserOrigin | null>(null);
@@ -286,42 +280,26 @@ export function CivicIssueMap({
             : "Showing your city. Allow location to zoom into your neighbourhood."}
         </p>
       ) : null}
-      <div className="h-[min(70vh,560px)] overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10">
+      <div className="civic-google-map h-[min(70vh,560px)] overflow-hidden rounded-xl ring-1 ring-foreground/10">
         {origin || !locating ? (
-        <Map
+        <CivicMap
           defaultCenter={origin ?? DEFAULT_MAP_CENTER}
           defaultZoom={origin?.precise ? NEIGHBOURHOOD_ZOOM : CITY_ZOOM}
-          mapId="DEMO_MAP_ID"
-          colorScheme={colorScheme}
-          gestureHandling="greedy"
-          streetViewControl={false}
-          mapTypeControl={false}
         >
           <FitNearby origin={origin} issues={visible} locating={locating} />
           {origin ? (
-            <AdvancedMarker
+            <CivicOriginMarker
               position={{ lat: origin.lat, lng: origin.lng }}
-              title="Your location"
-            >
-              <div className="relative flex size-5 items-center justify-center">
-                <span className="absolute size-5 animate-ping rounded-full bg-primary/40" />
-                <span className="relative size-3 rounded-full bg-primary ring-2 ring-background" />
-              </div>
-            </AdvancedMarker>
+            />
           ) : null}
           {visible.map((issue) => (
-            <AdvancedMarker
+            <CivicMapPin
               key={issue.id}
               position={{ lat: issue.latitude, lng: issue.longitude }}
-              onClick={() => setSelectedId(issue.id)}
               title={issue.title}
-            >
-              <Pin
-                background={CATEGORY_COLORS[issue.category]}
-                borderColor="#fff"
-                glyphColor="#fff"
-              />
-            </AdvancedMarker>
+              color={CATEGORY_COLORS[issue.category]}
+              onClick={() => setSelectedId(issue.id)}
+            />
           ))}
           {selected ? (
             <InfoWindow
@@ -363,7 +341,7 @@ export function CivicIssueMap({
               </div>
             </InfoWindow>
           ) : null}
-        </Map>
+        </CivicMap>
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
             Finding your area…

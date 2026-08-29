@@ -1,17 +1,12 @@
 "use client";
 
-import {
-  AdvancedMarker,
-  Map,
-  Pin,
-  useMap,
-  useMapsLibrary,
-} from "@vis.gl/react-google-maps";
+import { useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
 import { LocateFixed, MapPin } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { useMapColorScheme } from "@/components/dashboard/maps-provider";
+import { CivicMap } from "@/components/dashboard/civic-map";
+import { CivicMapPin } from "@/components/dashboard/civic-map-pin";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { reverseGeocodeAction } from "@/lib/civic/actions";
@@ -193,7 +188,6 @@ export function LocationPicker({
   className?: string;
 }) {
   const apiKey = env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-  const colorScheme = useMapColorScheme();
   const [locating, setLocating] = useState(false);
   const [mapHint, setMapHint] = useState<MapLocation | null>(null);
 
@@ -319,16 +313,10 @@ export function LocationPicker({
           {locating ? "Finding…" : "Use my location"}
         </Button>
       </div>
-      <div className="h-[320px] overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10">
-        <Map
+      <div className="civic-google-map h-[320px] overflow-hidden rounded-xl ring-1 ring-foreground/10">
+        <CivicMap
           defaultCenter={DEFAULT_MAP_CENTER}
           defaultZoom={13}
-          mapId="DEMO_MAP_ID"
-          colorScheme={colorScheme}
-          gestureHandling="greedy"
-          streetViewControl={false}
-          mapTypeControl={false}
-          fullscreenControl={false}
           onClick={(event) => {
             const latLng = event.detail.latLng;
             if (!latLng) {
@@ -346,14 +334,12 @@ export function LocationPicker({
             <>
               <MapCamera position={value} />
               <ReverseGeocode location={value} onResolved={onChange} />
-              <AdvancedMarker position={value}>
-                <Pin background="#0f766e" borderColor="#fff" glyphColor="#fff" />
-              </AdvancedMarker>
+              <CivicMapPin position={value} />
             </>
           ) : mapHint ? (
             <MapCamera position={mapHint} minZoom={12} />
           ) : null}
-        </Map>
+        </CivicMap>
       </div>
       <p className="inline-flex items-start gap-1.5 text-xs text-muted-foreground">
         <MapPin className="mt-0.5 size-3.5 shrink-0" />
