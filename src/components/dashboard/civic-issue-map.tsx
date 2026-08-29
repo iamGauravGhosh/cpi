@@ -210,9 +210,35 @@ export function CivicIssueMap({
       const location = await readBrowserLocation();
       setOrigin({ lat: location.lat, lng: location.lng, precise: true });
     } catch (error) {
+      const permissionDenied =
+        isGeolocationError(error) && error.code === error.PERMISSION_DENIED;
+      if (origin?.precise) {
+        toast.error(
+          permissionDenied
+            ? "Location access is blocked. Allow it for this site in the browser settings."
+            : "Couldn't refresh GPS. The map is still on your last location.",
+        );
+        return;
+      }
+
+      const hint = await cityHintLocation();
+      if (hint) {
+        setOrigin({ ...hint, precise: false });
+        if (permissionDenied) {
+          toast.error(
+            "Location access is blocked. Allow it for this site in the browser settings.",
+          );
+        } else {
+          toast.info(
+            "Precise GPS is unavailable. Showing your city — pan to your neighbourhood.",
+          );
+        }
+        return;
+      }
+
       if (isGeolocationError(error)) {
         toast.error(
-          error.code === error.PERMISSION_DENIED
+          permissionDenied
             ? "Location access is blocked. Allow it for this site in the browser settings."
             : "Couldn't determine your location. Pan the map to your area.",
         );
@@ -220,12 +246,6 @@ export function CivicIssueMap({
         toast.error(error.message);
       } else {
         toast.error("Couldn't determine your location.");
-      }
-      if (!origin) {
-        const hint = await cityHintLocation();
-        if (hint) {
-          setOrigin({ ...hint, precise: false });
-        }
       }
     } finally {
       setLocating(false);

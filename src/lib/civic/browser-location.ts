@@ -1,9 +1,14 @@
+import { cityHintLocationAction } from "@/lib/civic/actions";
+
 export type MapLocation = {
   lat: number;
   lng: number;
   address?: string;
   area?: string;
 };
+
+const CITY_HINT_CACHE_KEY = "civic:city-hint-v1";
+const CITY_HINT_CACHE_MS = 30 * 60 * 1000;
 
 export function isGeolocationError(
   error: unknown,
@@ -72,20 +77,18 @@ function coordsToLocation(coords: GeolocationCoordinates): MapLocation {
   return { lat: coords.latitude, lng: coords.longitude };
 }
 
-export async function cityHintLocation(): Promise<MapLocation | null> {
+function readCityHintCache(): MapLocation | null {
   try {
-    const response = await fetch("https://ipapi.co/json/", {
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!response.ok) {
+    const raw = sessionStorage.getItem(CITY_HINT_CACHE_KEY);
+    if (!raw) {
       return null;
     }
-    const data: unknown = await response.json();
-    if (typeof data !== "object" || data === null) {
+    const parsed = JSON.parse(raw) as { lat: unknown; lng: unknown; at: unknown };
+    if (typeof parsed.at !== "number" || Date.now() - parsed.at > CITY_HINT_CACHE_MS) {
       return null;
     }
-    const lat = Number("latitude" in data ? data.latitude : NaN);
-    const lng = Number("longitude" in data ? data.longitude : NaN);
+    const lat = Number(parsed.lat);
+    const lng = Number(parsed.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
       return null;
     }
@@ -93,6 +96,80 @@ export async function cityHintLocation(): Promise<MapLocation | null> {
   } catch {
     return null;
   }
+}
+
+function writeCityHintCache(location: MapLocation) {
+  try {
+    sessionStorage.setItem(
+      CITY_HINT_CACHE_KEY,
+      JSON.stringify({ lat: location.lat, lng: location.lng, at: Date.now() }),
+    );
+  } catch {
+    // Ignore quota / private-mode failures.
+  }
+}
+
+function coordsFromUnknown(
+  data: unknown,
+  latKey: string,
+  lngKey: string,
+): MapLocation | null {
+  if (typeof data !== "object" || data === null) {
+    return null;
+  }
+  const record = data as Record<string, unknown>;
+  if (record.success === false || record.error === true) {
+    return null;
+  }
+  const lat = Number(record[latKey]);
+  const lng = Number(record[lngKey]);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return null;
+  }
+  return { lat, lng };
+}
+
+async function fetchCityHint(
+  url: string,
+  latKey: string,
+  lngKey: string,
+): Promise<MapLocation | null> {
+  try {
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) {
+      return null;
+    }
+    return coordsFromUnknown(await response.json(), latKey, lngKey);
+  } catch {
+    return null;
+  }
+}
+
+export async function cityHintLocation(): Promise<MapLocation | null> {
+  const cached = readCityHintCache();
+  if (cached) {
+    return cached;
+  }
+
+  try {
+    const hint = await cityHintLocationAction();
+    if (hint) {
+      writeCityHintCache(hint);
+      return hint;
+    }
+  } catch {
+    // Fall through to browser IP lookup when the action is unavailable.
+  }
+
+  const hint =
+    (await fetchCityHint("https://ipwho.is/", "latitude", "longitude")) ??
+    (await fetchCityHint("https://ipapi.co/json/", "latitude", "longitude"));
+  if (hint) {
+    writeCityHintCache(hint);
+  }
+  return hint;
 }
 
 export async function readBrowserLocation(): Promise<MapLocation> {

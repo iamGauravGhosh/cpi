@@ -18,14 +18,14 @@ import {
   type IssueStatus,
 } from "@/lib/civic/constants";
 import { daysSince, isEscalationDue } from "@/lib/civic/format";
-import { reverseGeocode } from "@/lib/civic/geocode";
+import { lookupRequestCity, reverseGeocode } from "@/lib/civic/geocode";
 import {
   CIVIC_ISSUES_TAG,
   findNearbyIssues,
   getIssueById,
 } from "@/lib/civic/queries";
 import { isStaffRole, parseUserRole } from "@/lib/auth/roles";
-import { requireSession } from "@/lib/session";
+import { getSession, requireSession } from "@/lib/session";
 
 const attachmentSchema = z.object({
   url: z.string().url(),
@@ -90,6 +90,18 @@ export async function reverseGeocodeAction(
   }
   try {
     return await reverseGeocode(parsed.data.lat, parsed.data.lng);
+  } catch {
+    return null;
+  }
+}
+
+export async function cityHintLocationAction() {
+  const session = await getSession();
+  if (!session) {
+    return null;
+  }
+  try {
+    return await lookupRequestCity();
   } catch {
     return null;
   }
