@@ -2,8 +2,8 @@ import Link from "next/link";
 import {
   Camera,
   FileText,
+  ListChecks,
   MapPin,
-  Sparkles,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +21,7 @@ export function ReportComposerMock() {
     <Card className="relative shadow-xl shadow-primary/5">
       <CardHeader className="border-b">
         <CardTitle>Report an issue</CardTitle>
-        <CardDescription>Describe what you see. AI classifies the rest.</CardDescription>
+        <CardDescription>Describe what you see. We classify the rest.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 pt-4">
         <div className="rounded-xl bg-muted/70 p-3 text-sm leading-relaxed">
@@ -40,8 +40,8 @@ export function ReportComposerMock() {
         </div>
         <div className="grid gap-2 rounded-xl border bg-primary/5 p-3 text-sm">
           <p className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
-            <Sparkles className="size-3.5" />
-            AI identified
+            <ListChecks className="size-3.5" />
+            Classified
           </p>
           <div className="flex flex-wrap gap-1.5">
             <Badge variant="secondary">Issue: Pothole</Badge>

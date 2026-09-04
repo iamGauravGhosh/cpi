@@ -2,7 +2,21 @@ import "server-only";
 
 import { generateObject, generateText } from "ai";
 
+import {
+  ANALYZE_LLM_BUDGET,
+  LETTER_LLM_BUDGET,
+  consumeLlmBudget,
+  isAllowedEvidenceUrl,
+  looksLikePromptAbuse,
+  sanitizeCivicText,
+  wrapUntrustedCivicData,
+  type LlmBudget,
+} from "@/lib/ai/guard";
 import { getOpenRouter, getOpenRouterModelId } from "@/lib/ai/openrouter";
+import {
+  ANALYSIS_SYSTEM_PROMPT,
+  LETTER_SYSTEM_PROMPT,
+} from "@/lib/ai/prompts";
 import {
   analysisSchema,
   type IssueAnalysis,
@@ -14,6 +28,13 @@ import {
 } from "@/lib/civic/constants";
 
 export type { IssueAnalysis };
+
+const ANALYSIS_MAX_OUTPUT_TOKENS = 900;
+const LETTER_MAX_OUTPUT_TOKENS = 500;
+const LLM_TIMEOUT_MS = 20_000;
+const DESCRIPTION_FOR_MODEL = 1500;
+const ADDRESS_FOR_MODEL = 300;
+const AREA_FOR_MODEL = 80;
 
 const KEYWORD_RULES: { category: IssueCategory; pattern: RegExp }[] = [
   { category: "pothole", pattern: /\b(pothole|pot hole|crater|broken road|road damage)\b/i },
@@ -38,6 +59,22 @@ function inferCategory(description: string): IssueCategory {
 
 function locationLabel(address?: string | null, area?: string | null) {
   return [area, address].filter(Boolean).join(", ") || "the reported location";
+}
+
+function abortAfter(ms: number) {
+  return AbortSignal.timeout(ms);
+}
+
+function shouldSkipLlm(
+  userId: string,
+  kind: "analyze" | "letter",
+  budget: LlmBudget,
+  text: string,
+) {
+  if (looksLikePromptAbuse(text)) {
+    return true;
+  }
+  return !consumeLlmBudget(`${kind}:${userId}`, budget);
 }
 
 export function fallbackAnalysis(input: {
@@ -78,35 +115,55 @@ export async function analyzeCivicIssue(input: {
   address?: string | null;
   area?: string | null;
   photoUrl?: string | null;
+  userId: string;
 }): Promise<{ analysis: IssueAnalysis; source: "ai" | "fallback" }> {
-  const fallback = fallbackAnalysis(input);
+  const description = sanitizeCivicText(input.description, DESCRIPTION_FOR_MODEL);
+  const address = input.address
+    ? sanitizeCivicText(input.address, ADDRESS_FOR_MODEL)
+    : "";
+  const area = input.area ? sanitizeCivicText(input.area, AREA_FOR_MODEL) : "";
+  const fallback = fallbackAnalysis({
+    description,
+    address: address || null,
+    area: area || null,
+  });
   const openrouter = getOpenRouter();
 
-  if (!openrouter) {
+  if (
+    !openrouter ||
+    shouldSkipLlm(input.userId, "analyze", ANALYZE_LLM_BUDGET, description)
+  ) {
     return { analysis: fallback, source: "fallback" };
   }
 
   try {
-    const prompt = [
-      "You are the CivicResolve grievance engine.",
-      "Classify a citizen civic complaint and draft an official letter they can file on the correct government portal.",
-      "Do not invent a fake local portal URL. If the city portal is unknown, use https://pgportal.gov.in (CPGRAMS).",
-      "Keep the generated complaint formal, specific, and ready to paste.",
-      `Citizen description: ${input.description}`,
-      `Address: ${input.address || "not provided"}`,
-      `Area: ${input.area || "not provided"}`,
-    ].join("\n");
+    const photoUrl =
+      input.photoUrl && isAllowedEvidenceUrl(input.photoUrl)
+        ? input.photoUrl
+        : null;
 
     const { object } = await generateObject({
       model: openrouter(getOpenRouterModelId()),
       schema: analysisSchema,
+      system: ANALYSIS_SYSTEM_PROMPT,
+      maxOutputTokens: ANALYSIS_MAX_OUTPUT_TOKENS,
+      maxRetries: 1,
+      temperature: 0.2,
+      abortSignal: abortAfter(LLM_TIMEOUT_MS),
       messages: [
         {
           role: "user",
           content: [
-            { type: "text", text: prompt },
-            ...(input.photoUrl
-              ? [{ type: "image" as const, image: input.photoUrl }]
+            {
+              type: "text",
+              text: wrapUntrustedCivicData({
+                description,
+                address: address || "not provided",
+                area: area || "not provided",
+              }),
+            },
+            ...(photoUrl
+              ? [{ type: "image" as const, image: photoUrl }]
               : []),
           ],
         },
@@ -128,19 +185,25 @@ export async function draftEscalationLetter(input: {
   authority?: string | null;
   daysPending: number;
   kind: "escalation" | "rti";
+  userId: string;
 }): Promise<{ draft: string; source: "ai" | "fallback" }> {
-  const place = input.address || "the reported location";
+  const title = sanitizeCivicText(input.title, 200);
+  const description = sanitizeCivicText(input.description, DESCRIPTION_FOR_MODEL);
+  const place = sanitizeCivicText(input.address || "the reported location", ADDRESS_FOR_MODEL);
+  const authority = sanitizeCivicText(input.authority || "the higher authority", 200);
   const reference = input.officialReference
-    ? `Official reference: ${input.officialReference}.`
-    : "No official reference number has been recorded yet.";
+    ? sanitizeCivicText(input.officialReference, 80)
+    : "";
   const fallback =
     input.kind === "rti"
       ? [
-          `Subject: Request for information under the Right to Information Act regarding ${input.title}`,
+          `Subject: Request for information under the Right to Information Act regarding ${title}`,
           "",
           `This is a request for information about the action taken on the civic complaint concerning ${place}.`,
-          input.description,
-          reference,
+          description,
+          reference
+            ? `Official reference: ${reference}.`
+            : "No official reference number has been recorded yet.",
           `The matter has remained unresolved for ${input.daysPending} days.`,
           "",
           "Please provide:",
@@ -151,39 +214,54 @@ export async function draftEscalationLetter(input: {
           "Kindly furnish the information within the statutory period.",
         ].join("\n")
       : [
-          `Subject: Escalation of unresolved complaint – ${input.title}`,
+          `Subject: Escalation of unresolved complaint – ${title}`,
           "",
-          `This is to escalate an unresolved civic complaint at ${place} to ${input.authority || "the higher authority"}.`,
-          input.description,
-          reference,
+          `This is to escalate an unresolved civic complaint at ${place} to ${authority}.`,
+          description,
+          reference
+            ? `Official reference: ${reference}.`
+            : "No official reference number has been recorded yet.",
           `The prescribed waiting period has passed (${input.daysPending} days pending) without a satisfactory resolution.`,
           "Kindly take over the matter, inspect the site, and inform the undersigned of the action taken.",
         ].join("\n");
 
   const openrouter = getOpenRouter();
-  if (!openrouter) {
+  if (
+    !openrouter ||
+    shouldSkipLlm(
+      input.userId,
+      "letter",
+      LETTER_LLM_BUDGET,
+      `${title}\n${description}`,
+    )
+  ) {
     return { draft: fallback, source: "fallback" };
   }
 
   try {
     const { text } = await generateText({
       model: openrouter(getOpenRouterModelId()),
-      prompt: [
-        "Draft a concise official letter for an Indian civic grievance.",
-        input.kind === "rti"
-          ? "This should be an RTI-style request for action-taken information, not a new complaint."
-          : "This should escalate an unresolved complaint to a higher authority.",
-        "No markdown. Plain text with a subject line.",
-        `Title: ${input.title}`,
-        `Description: ${input.description}`,
-        `Location: ${place}`,
-        `Authority: ${input.authority || "higher authority"}`,
-        `Official reference: ${input.officialReference || "none"}`,
-        `Days pending: ${input.daysPending}`,
-      ].join("\n"),
+      system: LETTER_SYSTEM_PROMPT,
+      maxOutputTokens: LETTER_MAX_OUTPUT_TOKENS,
+      maxRetries: 1,
+      temperature: 0.2,
+      abortSignal: abortAfter(LLM_TIMEOUT_MS),
+      prompt: wrapUntrustedCivicData({
+        kind: input.kind === "rti" ? "rti-action-taken-request" : "escalation",
+        title,
+        description,
+        location: place,
+        authority,
+        official_reference: reference || "none",
+        days_pending: String(input.daysPending),
+      }),
     });
 
-    return { draft: text.trim(), source: "ai" };
+    const draft = text.trim().slice(0, 2500);
+    if (!draft || looksLikePromptAbuse(draft)) {
+      return { draft: fallback, source: "fallback" };
+    }
+    return { draft, source: "ai" };
   } catch (error) {
     console.error("OpenRouter draft failed, using fallback", error);
     return { draft: fallback, source: "fallback" };

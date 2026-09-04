@@ -5,10 +5,10 @@ import {
   Building2,
   ClipboardList,
   GitBranch,
+  ListChecks,
   MapPinned,
   Route,
   ShieldCheck,
-  Sparkles,
   Users,
 } from "lucide-react";
 
@@ -186,9 +186,9 @@ const steps = [
     icon: ClipboardList,
   },
   {
-    title: "AI identifies it",
+    title: "Classify the issue",
     body: "The system classifies the issue, category, likely authority, and location.",
-    icon: Sparkles,
+    icon: ListChecks,
   },
   {
     title: "Find the correct channel",
@@ -345,7 +345,7 @@ function Architecture() {
   const nodes = [
     { label: "Citizen", icon: Users },
     { label: "Web app", icon: ClipboardList },
-    { label: "AI grievance engine", icon: GitBranch },
+    { label: "Grievance engine", icon: GitBranch },
     { label: "Civic issue map", icon: MapPinned },
     { label: "Backend & database", icon: Building2 },
     { label: "Government portals", icon: Bell },
@@ -387,9 +387,9 @@ function Architecture() {
 const story = [
   "Rahul notices garbage has not been collected for five days and opens CivicResolve.",
   "He uploads a photograph and location.",
-  "AI identifies garbage collection under municipal sanitation.",
+  "CivicResolve classifies it as garbage collection under municipal sanitation.",
   "The platform shows the official complaint channel.",
-  "AI generates the complaint. Rahul reviews and submits it.",
+  "A complaint draft is generated. Rahul reviews and submits it.",
   "He saves the complaint number. Tracking starts.",
   "Five days later it is still unresolved. CivicResolve tells him he may escalate.",
   "He gets an escalation draft for the higher authority.",

@@ -1,6 +1,6 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
+import { ListChecks } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -74,7 +74,6 @@ export function ReportIssueForm() {
   const [location, setLocation] = useState<MapLocation | null>(null);
   const [files, setFiles] = useState<UploadedMedia[]>([]);
   const [analysis, setAnalysis] = useState<IssueAnalysis | null>(null);
-  const [source, setSource] = useState<"ai" | "fallback" | null>(null);
   const [nearby, setNearby] = useState<NearbyIssue[]>([]);
   const [pending, startTransition] = useTransition();
   const [analyzing, setAnalyzing] = useState(false);
@@ -104,12 +103,7 @@ export function ReportIssueForm() {
     }
 
     setAnalysis(result.analysis);
-    setSource(result.source);
-    toast.success(
-      result.source === "ai"
-        ? "AI classified the issue."
-        : "Classified with the built-in civic guide.",
-    );
+    toast.success("Issue classified. Review the draft before saving.");
 
     if (location) {
       const matches = await searchNearbyIssuesAction({
@@ -171,8 +165,8 @@ export function ReportIssueForm() {
         <CardHeader className="border-b">
           <CardTitle>Report an issue</CardTitle>
           <CardDescription>
-            Describe what you see. Upload evidence, pin the location, then let
-            AI classify the department and draft the complaint.
+            Describe what you see. Upload evidence, pin the location, then
+            classify the department and draft the complaint.
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-4">
@@ -202,8 +196,8 @@ export function ReportIssueForm() {
               onClick={() => void analyze()}
               disabled={analyzing}
             >
-              <Sparkles className="size-4" />
-              {analyzing ? "Identifying…" : "Identify with AI"}
+              <ListChecks className="size-4" />
+              {analyzing ? "Classifying…" : "Classify issue"}
             </Button>
           </FieldGroup>
         </CardContent>
@@ -240,8 +234,8 @@ export function ReportIssueForm() {
           <Card>
             <CardHeader className="border-b">
               <p className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
-                <Sparkles className="size-3.5" />
-                {source === "ai" ? "AI identified" : "Classified"}
+                <ListChecks className="size-3.5" />
+                Classified
               </p>
               <CardTitle>Complaint draft</CardTitle>
               <CardDescription>

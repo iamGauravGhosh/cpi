@@ -27,7 +27,7 @@ async function ReportIssueContent() {
           Report an issue
         </h1>
         <p className="text-sm text-muted-foreground">
-          AI finds the department, drafts the complaint, and places it on the
+          We match the department, draft the complaint, and place it on the
           civic map.
         </p>
       </div>

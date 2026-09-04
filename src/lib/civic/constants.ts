@@ -148,7 +148,7 @@ export const CATEGORY_CHANNELS: Record<IssueCategory, ChannelGuide> = {
     officialPortal: "CPGRAMS / ward office",
     officialPortalUrl: "https://pgportal.gov.in",
     filingInstructions:
-      "Describe the issue clearly, name the locality, and attach evidence. The AI classification can be corrected before filing.",
+      "Describe the issue clearly, name the locality, and attach evidence. The classification can be corrected before filing.",
     requiredInformation:
       "Location, description, photo or document, and the outcome you are requesting.",
     expectedProcess:

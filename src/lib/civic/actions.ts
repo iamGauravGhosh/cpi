@@ -108,14 +108,17 @@ export async function cityHintLocationAction() {
 }
 
 export async function analyzeIssueAction(input: z.infer<typeof analyzeSchema>) {
-  await requireSession();
+  const session = await requireSession();
   const parsed = analyzeSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: "Please add a clearer description." };
   }
 
-  const result = await analyzeCivicIssue(parsed.data);
-  return { ok: true as const, ...result };
+  const { analysis } = await analyzeCivicIssue({
+    ...parsed.data,
+    userId: session.user.id,
+  });
+  return { ok: true as const, analysis };
 }
 
 export async function searchNearbyIssuesAction(input: {
@@ -378,6 +381,7 @@ export async function escalateIssueAction(issueId: string) {
     authority: issue.authority,
     daysPending: daysSince(issue.createdAt),
     kind,
+    userId: session.user.id,
   });
 
   await db.batch([
