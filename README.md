@@ -17,9 +17,23 @@ cp .env.example .env
 - `BETTER_AUTH_SECRET` (`openssl rand -base64 32`)
 - `BETTER_AUTH_URL` (`http://localhost:3000` locally)
 - `OPENROUTER_API_KEY` for AI classification and complaint drafts
+- Optional `OPENROUTER_DECISIONS_MODEL` for classification (defaults to `openai/gpt-6-luna-decisions`)
+- Optional `OPENROUTER_MODEL` for generated complaint and escalation text (defaults to `~openai/gpt-luna-latest`)
 - `UPLOADTHING_TOKEN` for photos and PDFs
 - `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` for the location picker and civic map
 - Optional `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` for cloud-based map styling. Import `src/lib/civic/map-styles/civic-light.json` and `civic-dark.json` in [Map styles](https://console.cloud.google.com/google/maps-apis/studio/styles), attach the style to a Map ID, and set that ID here. Without it, maps still use the same civic palette via embedded JSON.
+
+The two OpenRouter model settings have different roles. The Decisions model
+evaluates the report and selects its civic category; the text model writes the
+complaint and escalation drafts. Decisions models do not generate prose, so do
+not use `openai/gpt-6-luna-decisions` as `OPENROUTER_MODEL`.
+
+If OpenRouter reports a `ZDR violation` for the Decisions model, the account or
+API-key guardrail is requiring Zero Data Retention while the model's only
+provider endpoint does not qualify. Allow the OpenAI model group under
+OpenRouter's Privacy settings (or use a compatible key/guardrail) to activate
+AI classification. The app uses its deterministic classifier if the endpoint
+is unavailable.
 
 Env vars are validated by t3-env on `pnpm dev` and `pnpm build`. Skip that check with `SKIP_ENV_VALIDATION=1` if needed. The OpenRouter, UploadThing, and Maps keys are optional so the dashboard still runs without them.
 

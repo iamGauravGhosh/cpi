@@ -12,6 +12,7 @@ import {
   wrapUntrustedCivicData,
   type LlmBudget,
 } from "@/lib/ai/guard";
+import { evaluateCivicCategory } from "@/lib/ai/decisions";
 import { getOpenRouter, getOpenRouterModelId } from "@/lib/ai/openrouter";
 import {
   ANALYSIS_SYSTEM_PROMPT,
@@ -35,6 +36,12 @@ const LLM_TIMEOUT_MS = 20_000;
 const DESCRIPTION_FOR_MODEL = 1500;
 const ADDRESS_FOR_MODEL = 300;
 const AREA_FOR_MODEL = 80;
+
+const analysisDraftSchema = analysisSchema.pick({
+  title: true,
+  generatedSubject: true,
+  generatedBody: true,
+});
 
 const KEYWORD_RULES: { category: IssueCategory; pattern: RegExp }[] = [
   { category: "pothole", pattern: /\b(pothole|pot hole|crater|broken road|road damage)\b/i },
@@ -81,8 +88,9 @@ export function fallbackAnalysis(input: {
   description: string;
   address?: string | null;
   area?: string | null;
+  category?: IssueCategory;
 }): IssueAnalysis {
-  const category = inferCategory(input.description);
+  const category = input.category ?? inferCategory(input.description);
   const channel = CATEGORY_CHANNELS[category];
   const place = locationLabel(input.address, input.area);
   const label = CATEGORY_LABELS[category];
@@ -136,6 +144,30 @@ export async function analyzeCivicIssue(input: {
     return { analysis: fallback, source: "fallback" };
   }
 
+  let evaluated = fallback;
+  let usedAi = false;
+
+  try {
+    const decision = await evaluateCivicCategory({
+      description,
+      address,
+      area,
+      signal: abortAfter(LLM_TIMEOUT_MS),
+    });
+    evaluated = fallbackAnalysis({
+      description,
+      address: address || null,
+      area: area || null,
+      category: decision.category,
+    });
+    usedAi = true;
+  } catch (error) {
+    console.error(
+      "OpenRouter Decisions evaluation failed, using rule-based category",
+      error,
+    );
+  }
+
   try {
     const photoUrl =
       input.photoUrl && isAllowedEvidenceUrl(input.photoUrl)
@@ -144,7 +176,7 @@ export async function analyzeCivicIssue(input: {
 
     const { object } = await generateObject({
       model: openrouter(getOpenRouterModelId()),
-      schema: analysisSchema,
+      schema: analysisDraftSchema,
       system: ANALYSIS_SYSTEM_PROMPT,
       maxOutputTokens: ANALYSIS_MAX_OUTPUT_TOKENS,
       maxRetries: 1,
@@ -157,6 +189,7 @@ export async function analyzeCivicIssue(input: {
             {
               type: "text",
               text: wrapUntrustedCivicData({
+                evaluated_category: evaluated.category,
                 description,
                 address: address || "not provided",
                 area: area || "not provided",
@@ -170,10 +203,13 @@ export async function analyzeCivicIssue(input: {
       ],
     });
 
-    return { analysis: object, source: "ai" };
+    return {
+      analysis: { ...evaluated, ...object },
+      source: "ai",
+    };
   } catch (error) {
-    console.error("OpenRouter analysis failed, using fallback", error);
-    return { analysis: fallback, source: "fallback" };
+    console.error("OpenRouter drafting failed, using deterministic draft", error);
+    return { analysis: evaluated, source: usedAi ? "ai" : "fallback" };
   }
 }
 

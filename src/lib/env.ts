@@ -9,6 +9,7 @@ export const env = createEnv({
     ADMIN_EMAIL: z.email().optional(),
     OPENROUTER_API_KEY: z.string().min(1).optional(),
     OPENROUTER_MODEL: z.string().min(1).optional(),
+    OPENROUTER_DECISIONS_MODEL: z.string().min(1).optional(),
     UPLOADTHING_TOKEN: z.string().min(1).optional(),
     NODE_ENV: z
       .enum(["development", "test", "production"])
