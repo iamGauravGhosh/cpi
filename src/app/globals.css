@@ -49,6 +49,7 @@
 }
 
 :root {
+  color-scheme: light;
   --background: oklch(0.985 0.01 90);
   --foreground: oklch(0.22 0.03 240);
   --card: oklch(0.995 0.005 90);
@@ -84,6 +85,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: oklch(0.17 0.02 240);
   --foreground: oklch(0.97 0.01 90);
   --card: oklch(0.21 0.02 240);
@@ -127,6 +129,11 @@
   html {
     @apply font-sans;
     scroll-padding-top: 6.5rem;
+  }
+  select option,
+  select optgroup {
+    background-color: var(--popover);
+    color: var(--popover-foreground);
   }
 }
 
